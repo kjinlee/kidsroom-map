@@ -1,73 +1,152 @@
+/* ================================================================
+   디자인 토큰
+   기본 테마 = A · 잉크 + 머스터드 (화면은 흑백, 노랑은 '최저'에만)
+   ----------------------------------------------------------------
+   [임시] 테마 비교 기능: data-theme = blue | berry | wood
+   테마를 확정하면 확정한 값을 :root 에 옮기고 아래 [data-theme] 블록과
+   src/components/ThemePicker.astro, Base.astro 의 테마 스크립트를 지우면 됩니다.
+   ================================================================ */
 :root {
-  --bg: #ffffff;
-  --ink: #1d1f24;
-  --mute: #5d6270;
-  --line: #e6e8ee;
-  --panel: #f6f7fb;
-  --coral: #f2594b;
-  --mint: #139a85;
-  --sun: #ffc93c;
-  --band: #fff1d6;
-  --radius: 16px;
+  --ink: #191A20;
+  --ink-2: #34373F;
+  --ink-3: #4A4F5A;
+  --sub: #626773;
+  --faint: #8E939C;
+  --line: #E5E7EB;
+  --line-2: #EEF0F3;
+  --neutral: #F5F6F8;
+  --bg: #FFFFFF;
+  --map-bg: #F3F4F1;
+
+  /* 테마가 바꾸는 값 */
+  --primary: #191A20;      /* 선택 마커, 활성 토글, 주요 버튼 */
+  --on-primary: #FFFFFF;
+  --low: #F5B82E;          /* 최저 배지 바탕 */
+  --low-ink: #191A20;      /* 최저 배지 글자 */
+  --low-row: #FFF4D6;      /* 목록 최저 행 바탕 */
+  --price: #191A20;        /* 선택 요일 가격 글자 */
+  --logo-block: #191A20;
+  --logo-accent: #FF633D;  /* 로고 전용 */
+
+  --radius-s: 6px;
+  --radius: 8px;
+  --radius-l: 12px;
+  --shadow-float: 0 2px 8px rgba(25, 26, 32, 0.14);
+  --shadow-card: 0 4px 16px rgba(25, 26, 32, 0.14);
   --max: 1180px;
 }
+[data-theme="blue"] { --primary: #2935D9; --low: #E5E9FF; --low-ink: #2935D9; --low-row: #F0F2FF; --price: #2935D9; --logo-block: #2935D9; }
+[data-theme="berry"] { --primary: #B4306A; --low: #FBE7F0; --low-ink: #9A2459; --low-row: #FDF2F7; --price: #B4306A; --logo-block: #B4306A; }
+[data-theme="wood"] { --primary: #6E4527; --low: #F6E2B8; --low-ink: #5A3820; --low-row: #FBF3E4; --price: #6E4527; --logo-block: #6E4527; }
+
 * { box-sizing: border-box; min-width: 0; }
-html { scroll-padding-top: 72px; }
+html { scroll-padding-top: 72px; -webkit-text-size-adjust: 100%; }
 body {
   margin: 0; background: var(--bg); color: var(--ink);
-  font: 16px/1.6 "Pretendard", "Apple SD Gothic Neo", "Noto Sans KR", "Malgun Gothic", system-ui, sans-serif;
-  overflow-x: clip;
-  word-break: keep-all;
-  overflow-wrap: anywhere;
+  font: 16px/1.55 "Pretendard Variable", Pretendard, "Apple SD Gothic Neo", "Noto Sans KR", "Malgun Gothic", system-ui, sans-serif;
+  letter-spacing: -0.01em; word-break: keep-all; overflow-wrap: anywhere; overflow-x: clip;
 }
 a { color: inherit; text-underline-offset: 3px; }
 img { max-width: 100%; }
-h1, h2, h3 { line-height: 1.2; text-wrap: balance; margin: 0 0 12px; }
-h1 { font-size: clamp(26px, 4vw, 40px); letter-spacing: -0.02em; }
-h2 { font-size: clamp(20px, 2.6vw, 26px); letter-spacing: -0.01em; }
-h3 { font-size: 18px; }
-p { margin: 0 0 12px; }
+h1, h2, h3 { line-height: 1.25; margin: 0 0 10px; letter-spacing: -0.02em; }
+h1 { font-size: clamp(22px, 3.2vw, 30px); }
+h2 { font-size: 18px; }
+h3 { font-size: 15px; }
+p { margin: 0 0 10px; }
+button { font: inherit; color: inherit; }
+.num { font-variant-numeric: tabular-nums; }
 .wrap { max-width: var(--max); margin: 0 auto; padding: 0 max(4vw, 16px); }
-.section { padding-block: clamp(24px, 4vw, 48px); }
-.note { font-size: 13px; color: var(--mute); }
-.muted { color: var(--mute); }
+.section { padding-block: clamp(20px, 4vw, 40px); }
+.note { font-size: 13px; color: var(--sub); }
+.muted { color: var(--sub); }
+.sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+
+/* 버튼 */
 .btn {
   display: inline-flex; align-items: center; justify-content: center; gap: 6px;
-  min-height: 44px; padding: 8px 16px; border-radius: 999px; border: 2px solid var(--line);
-  background: var(--bg); color: var(--ink); font: inherit; font-size: 15px; cursor: pointer; text-decoration: none;
+  min-height: 44px; padding: 0 16px; border-radius: var(--radius); border: 1px solid #D5D8DE;
+  background: var(--bg); color: var(--ink); font-size: 15px; font-weight: 700; cursor: pointer; text-decoration: none;
 }
-.btn[aria-pressed="true"] { background: var(--ink); color: #fff; border-color: var(--ink); }
-.btn:focus-visible, input:focus-visible, select:focus-visible, a:focus-visible { outline: 3px solid var(--sun); outline-offset: 2px; }
-.tag { display: inline-block; font-size: 13px; padding: 2px 10px; border-radius: 999px; background: var(--panel); margin: 0 4px 6px 0; white-space: nowrap; }
-.price { font-variant-numeric: tabular-nums; white-space: nowrap; font-weight: 700; }
-.wd { color: var(--mint); } .we { color: var(--coral); }
-.crumbs { font-size: 14px; color: var(--mute); margin-bottom: 10px; }
-.crumbs a { text-decoration: none; } .crumbs a:hover { text-decoration: underline; }
+.btn-primary { background: var(--primary); border-color: var(--primary); color: var(--on-primary); }
+.btn-dark { background: var(--ink); border-color: var(--ink); color: #fff; }
+.btn[disabled], .btn[aria-disabled="true"] { background: var(--neutral); border-color: var(--neutral); color: var(--sub); cursor: default; }
+:focus-visible { outline: 3px solid var(--low); outline-offset: 2px; }
+
+/* 최저 배지 */
+span.low { display: inline-block; background: var(--low); color: var(--low-ink); font-size: 11px; font-weight: 800; line-height: 18px; padding: 0 5px; border-radius: 4px; white-space: nowrap; }
+span.low[hidden] { display: none; }
+
+/* 칩 */
+.chip {
+  flex: none; display: inline-flex; align-items: center; gap: 5px; height: 36px; padding: 0 11px;
+  border-radius: var(--radius); border: 1px solid var(--line); background: var(--bg); color: var(--ink);
+  font-size: 14px; font-weight: 500; cursor: pointer; white-space: nowrap;
+}
+.chip[aria-pressed="true"], .chip.on { background: var(--ink); border-color: var(--ink); color: #fff; font-weight: 700; }
+.chip .cnt { background: #fff; color: var(--ink); border-radius: 9px; font-size: 11px; font-weight: 800; line-height: 18px; padding: 0 6px; }
+
+/* 평일/주말 토글 */
+.seg { flex: none; display: inline-flex; background: var(--bg); border: 1px solid var(--line); border-radius: var(--radius); padding: 2px; }
+.seg button { border: 0; background: none; height: 32px; padding: 0 12px; border-radius: var(--radius-s); font-size: 14px; font-weight: 500; cursor: pointer; color: var(--ink); }
+.seg button[aria-pressed="true"] { background: var(--primary); color: var(--on-primary); font-weight: 700; }
+
+/* 작은 정보 아이콘 줄 */
+.facts { display: flex; align-items: center; gap: 9px; font-size: 12px; line-height: 17px; color: var(--ink-3); white-space: nowrap; overflow: hidden; }
+.facts > span { display: inline-flex; align-items: center; gap: 3px; flex: none; }
+.facts svg, .facts .pk { flex: none; }
+.pk { width: 13px; height: 13px; border-radius: 3px; border: 1.4px solid var(--sub); font-size: 9px; font-weight: 800; line-height: 10px; color: var(--sub); display: inline-grid; place-items: center; }
+
+/* 광고 */
+.ad { padding: 12px 16px; border-bottom: 1px solid var(--line); }
+.ad-label { font-size: 11px; font-weight: 700; color: var(--sub); line-height: 16px; margin-bottom: 4px; }
+.ad-box { min-height: 90px; border: 1px solid var(--line); background: #FAFAFB; border-radius: var(--radius-s); }
+
+/* 일반 페이지 */
+.crumbs { font-size: 13px; color: var(--sub); margin-bottom: 6px; }
+.crumbs a { text-decoration: none; }
 table { width: 100%; border-collapse: collapse; }
 th, td { text-align: start; padding: 10px 8px; border-bottom: 1px solid var(--line); vertical-align: top; }
-th { font-size: 14px; color: var(--mute); font-weight: 600; }
-td.num, th.num { text-align: end; }
-.ad { margin: 24px 0; min-height: 100px; }
-details { border-top: 1px solid var(--line); padding: 14px 0; }
-details summary { cursor: pointer; font-weight: 600; min-height: 32px; }
-@media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } }
+th { font-size: 13px; color: var(--sub); font-weight: 600; }
+details { border-top: 1px solid var(--line); padding: 12px 0; }
+details summary { cursor: pointer; font-weight: 700; min-height: 32px; }
 
-/* 지도 가격 마커 (Leaflet·카카오 공용) : 위 칸은 가격, 아래 칸은 매장 이름 */
+/* ---------------- 지도 가격 마커 (Leaflet · 네이버 · 카카오 공용) ---------------- */
 .ppin-wrap { background: none; border: 0; }
 .ppin {
-  position: relative; display: inline-flex; flex-direction: column; align-items: stretch;
-  font-family: "Pretendard", "Apple SD Gothic Neo", "Noto Sans KR", sans-serif; white-space: nowrap;
-  padding: 0; border: 0; border-radius: 9px; cursor: pointer; overflow: visible;
-  box-shadow: 0 2px 8px rgba(20, 20, 30, .28); background: #fff; text-align: center;
+  position: relative; display: inline-flex; flex-direction: column; align-items: center;
+  padding: 4px 8px 3px; border-radius: var(--radius-s); border: 1px solid #C4C8CF; background: #fff; color: var(--ink);
+  font-family: inherit; text-align: center; white-space: nowrap; cursor: pointer;
+  box-shadow: 0 1px 3px rgba(25, 26, 32, 0.18);
 }
-.ppin b { display: block; padding: 5px 9px 4px; font-size: 14px; font-weight: 800; line-height: 1.1; color: #fff; background: #139a85; border-radius: 9px 9px 0 0; letter-spacing: -0.02em; }
-.ppin span { display: block; padding: 3px 8px 4px; font-size: 11px; font-weight: 600; line-height: 1.1; color: #3a3f4b; background: #fff; border-radius: 0 0 9px 9px; }
-.ppin b:only-child { border-radius: 9px; }
-.ppin.we b { background: #f2594b; }
-.ppin.unk b { background: #8a8f9c; font-size: 12px; }
-.ppin::after { content: ""; position: absolute; left: 50%; bottom: -7px; transform: translateX(-50%); border: 7px solid transparent; border-bottom: 0; border-top-color: #fff; filter: drop-shadow(0 2px 1px rgba(20,20,30,.18)); }
-.ppin-wrap .ppin { position: absolute; transform: translate(-50%, calc(-100% - 7px)); }
-.ppin.on { z-index: 10; box-shadow: 0 0 0 3px #1d1f24, 0 4px 14px rgba(20,20,30,.35); }
-.ppin.on b { background: #1d1f24; }
+.ppin b { font-size: 14px; font-weight: 800; line-height: 18px; font-variant-numeric: tabular-nums; }
+.ppin small { font-size: 11px; line-height: 14px; color: var(--sub); }
+.ppin::after {
+  content: ""; position: absolute; left: 50%; bottom: -5px; width: 8px; height: 8px; margin-left: -4px;
+  background: inherit; border-right: inherit; border-bottom: inherit; transform: rotate(45deg);
+}
+.ppin.low { border: 1.5px solid var(--ink); }
+.ppin.low::before {
+  content: "최저"; position: absolute; top: -11px; left: -6px; background: var(--low); color: var(--low-ink);
+  font-size: 11px; font-weight: 800; line-height: 16px; padding: 0 5px; border-radius: 4px; border: 1px solid #fff;
+}
+.ppin.unk { border-style: dashed; border-color: var(--faint); }
+.ppin.unk b { font-size: 13px; color: var(--sub); }
+.ppin.on { background: var(--primary); border-color: var(--primary); color: var(--on-primary); z-index: 10; box-shadow: 0 4px 12px rgba(25, 26, 32, 0.3); }
+.ppin.on b { color: var(--on-primary); }
+.ppin.on small { color: var(--on-primary); }
+.ppin.hover:not(.on) { border-color: var(--ink); border-width: 1.5px; }
+.ppin-wrap .ppin { position: absolute; transform: translate(-50%, calc(-100% - 6px)); }
 .ppin-wrap:has(.ppin.on) { z-index: 1000 !important; }
-.ppin:focus-visible { outline: 3px solid #ffc93c; outline-offset: 2px; }
+.ppin:focus-visible { outline: 3px solid var(--low); outline-offset: 2px; }
+
+/* 키가 없을 때 쓰는 오픈스트리트맵 타일을 회색조로 (네이버 회색 스타일과 비슷한 느낌) */
+.map-gray .leaflet-tile-pane { filter: grayscale(1) brightness(1.04) contrast(0.92); }
+
+@media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; scroll-behavior: auto !important; } }
+
+/* 소개·정책 같은 글 페이지 */
+.prose { max-width: 720px; font-size: 15px; line-height: 1.75; color: var(--ink-2); }
+.prose h1 { font-size: 24px; line-height: 1.35; color: var(--ink); letter-spacing: -0.02em; margin: 0 0 16px; }
+.prose h2 { font-size: 17px; color: var(--ink); margin: 28px 0 8px; }
+.prose ul, .prose ol { padding-left: 20px; }
+.prose a { color: var(--ink); }

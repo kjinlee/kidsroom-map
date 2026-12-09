@@ -1,11 +1,19 @@
 ---
 import Base from '../layouts/Base.astro';
-import SearchBox from '../components/SearchBox.astro';
+import { link } from '../lib/paths';
+import { areas } from '../lib/data';
 ---
-<Base title="페이지를 찾을 수 없어요" description="요청한 페이지가 없어요. 동네 이름으로 다시 검색해 보세요." noindex showSearch={false}>
-  <div class="wrap section" style="max-width:640px">
+<Base title="페이지를 찾을 수 없어요" description="요청한 페이지가 없어요. 동네를 다시 골라 보세요." noindex>
+  <div class="wrap section nf">
     <h1>페이지를 찾을 수 없어요</h1>
-    <p class="muted">주소가 바뀌었거나 아직 정리하지 않은 동네일 수 있어요. 동네 이름으로 다시 찾아보세요.</p>
-    <SearchBox />
+    <p class="muted">주소가 바뀌었거나 아직 정리하지 않은 동네일 수 있어요.</p>
+    <ul>
+      {areas.map((a) => <li><a href={link(`/${a.slug}/`)}>{a.name} 무인키즈카페 지도</a></li>)}
+    </ul>
+    <p><a class="btn btn-dark" href={link('/')}>지도로 가기</a> <a class="btn" href={link('/contact/')}>동네 추가 요청</a></p>
   </div>
 </Base>
+<style>
+  .nf { max-width: 640px; }
+  .nf h1 { font-size: 22px; }
+</style>

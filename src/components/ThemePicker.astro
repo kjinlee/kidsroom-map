@@ -1,0 +1,64 @@
+---
+// [임시] 색 테마 비교용. 테마를 확정하면 이 컴포넌트와 쓰는 곳을 지우세요.
+import { ICON } from '../lib/icons';
+interface Props { variant?: 'float' | 'inline' }
+const { variant = 'inline' } = Astro.props;
+const themes = [
+  { id: 'ink', name: 'A · 잉크', c: ['#191A20', '#F5B82E'] },
+  { id: 'blue', name: '블루', c: ['#2935D9', '#E5E9FF'] },
+  { id: 'berry', name: '베리', c: ['#B4306A', '#FBE7F0'] },
+  { id: 'wood', name: '원목', c: ['#6E4527', '#F6E2B8'] },
+];
+---
+<div class:list={['tp', variant]} data-theme-picker>
+  {variant === 'float' ? (
+    <button type="button" class="tp-open" aria-haspopup="true" aria-expanded="false" aria-label="색 테마 바꾸기 (임시)"><Fragment set:html={ICON.palette} /></button>
+  ) : null}
+  <div class="tp-panel" role="group" aria-label="색 테마 (임시 비교 기능)" hidden={variant === 'float'}>
+    <span class="tp-title">색 테마 <em>임시</em></span>
+    <div class="tp-opts">
+      {themes.map((t) => (
+        <button type="button" class="tp-opt" data-set-theme={t.id} aria-pressed="false">
+          <span class="sw" aria-hidden="true"><i style={`background:${t.c[0]}`}></i><i style={`background:${t.c[1]}`}></i></span>{t.name}
+        </button>
+      ))}
+    </div>
+  </div>
+</div>
+
+<script>
+  const KEY = 'krm-theme';
+  const current = () => document.documentElement.dataset.theme || 'ink';
+  const apply = (id: string) => {
+    if (id === 'ink') delete document.documentElement.dataset.theme;
+    else document.documentElement.dataset.theme = id;
+    try { localStorage.setItem(KEY, id); } catch {}
+    sync();
+  };
+  const sync = () => document.querySelectorAll<HTMLButtonElement>('[data-set-theme]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.setTheme === current())));
+  document.querySelectorAll<HTMLElement>('[data-theme-picker]').forEach((root) => {
+    root.querySelectorAll<HTMLButtonElement>('[data-set-theme]').forEach((b) => b.addEventListener('click', () => apply(b.dataset.setTheme!)));
+    const open = root.querySelector<HTMLButtonElement>('.tp-open');
+    const panel = root.querySelector<HTMLElement>('.tp-panel')!;
+    if (open) {
+      open.addEventListener('click', (e) => { e.stopPropagation(); panel.hidden = !panel.hidden; open.setAttribute('aria-expanded', String(!panel.hidden)); });
+      document.addEventListener('click', (e) => { if (!root.contains(e.target as Node)) { panel.hidden = true; open.setAttribute('aria-expanded', 'false'); } });
+    }
+  });
+  sync();
+</script>
+
+<style>
+  .tp { position: relative; }
+  .tp-open { width: 44px; height: 44px; border-radius: 10px; border: 0; background: var(--bg); color: var(--ink); display: grid; place-items: center; box-shadow: var(--shadow-float); cursor: pointer; }
+  .float .tp-panel { position: absolute; right: 0; bottom: 52px; width: 220px; background: var(--bg); border-radius: var(--radius-l); box-shadow: var(--shadow-card); padding: 12px; z-index: 30; }
+  .tp-title { display: block; font-size: 12px; font-weight: 800; color: var(--ink-3); margin-bottom: 8px; }
+  .tp-title em { font-style: normal; font-weight: 700; color: var(--sub); background: var(--neutral); border-radius: 4px; padding: 0 5px; margin-left: 4px; }
+  .tp-opts { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; }
+  .inline .tp-opts { display: flex; flex-wrap: wrap; }
+  .tp-opt { display: flex; align-items: center; gap: 6px; min-height: 40px; padding: 0 10px; border-radius: var(--radius); border: 1px solid var(--line); background: var(--bg); font-size: 13px; font-weight: 600; cursor: pointer; }
+  .tp-opt[aria-pressed="true"] { border: 2px solid var(--ink); }
+  .sw { display: inline-flex; }
+  .sw i { width: 12px; height: 12px; border-radius: 50%; border: 1px solid rgba(0,0,0,.08); }
+  .sw i + i { margin-left: -4px; }
+</style>

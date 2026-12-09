@@ -2,7 +2,8 @@
 import { link } from '../lib/paths';
 import '../styles/global.css';
 import { SITE } from '../config';
-import SearchBox from '../components/SearchBox.astro';
+import { LOGO } from '../lib/icons';
+import ThemePicker from '../components/ThemePicker.astro';
 
 interface Props {
   title: string;
@@ -10,11 +11,12 @@ interface Props {
   /** JSON-LD 객체 배열 (구조화 데이터) */
   jsonld?: object[];
   noindex?: boolean;
-  showSearch?: boolean;
-  /** 지도 앱 화면: 머리글·바닥글 없이 화면 전체를 지도로 씀 */
+  /** 지도 앱 화면: 머리글·바닥글 없이 화면 전체를 씀 */
   app?: boolean;
+  /** 페이지가 자체 머리글을 그릴 때 */
+  bare?: boolean;
 }
-const { title, description, jsonld = [], noindex = false, showSearch = true, app = false } = Astro.props;
+const { title, description, jsonld = [], noindex = false, app = false, bare = false } = Astro.props;
 const canonical = new URL(Astro.url.pathname, Astro.site).href;
 const isHome = Astro.url.pathname === link('/');
 const fullTitle = isHome ? `${SITE.name} | ${SITE.tagline}` : `${title} | ${SITE.name}`;
@@ -41,8 +43,21 @@ const nVerify = import.meta.env.PUBLIC_NAVER_VERIFICATION;
   <meta name="twitter:card" content="summary" />
   <link rel="icon" href={link('/favicon.svg')} type="image/svg+xml" />
   <link rel="sitemap" href={link('/sitemap-index.xml')} />
+  <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin />
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css" />
   {gVerify && <meta name="google-site-verification" content={gVerify} />}
   {nVerify && <meta name="naver-site-verification" content={nVerify} />}
+  {/* [임시] 색 테마: ?theme=blue 처럼 주소로도 바꿀 수 있어요. 확정하면 이 스크립트를 지우세요. */}
+  <script is:inline>
+    (function () {
+      try {
+        var q = new URLSearchParams(location.search).get('theme');
+        var t = q || localStorage.getItem('krm-theme');
+        if (q) localStorage.setItem('krm-theme', q);
+        if (t && t !== 'ink') document.documentElement.dataset.theme = t;
+      } catch (e) {}
+    })();
+  </script>
   {adClient && (
     <script async src={`https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=${adClient}`} crossorigin="anonymous"></script>
   )}
@@ -50,35 +65,56 @@ const nVerify = import.meta.env.PUBLIC_NAVER_VERIFICATION;
   <slot name="head" />
 </head>
 <body class:list={{ app }}>
-  {app ? <slot /> : <>
-  <header class="top">
-    <div class="wrap bar">
-      <a class="logo" href={link('/')}>{SITE.name}</a>
-      {showSearch && <div class="hsearch"><SearchBox compact /></div>}
-    </div>
-  </header>
-  <main><slot /></main>
-  <footer class="foot">
-    <div class="wrap">
-      <p><strong>{SITE.name}</strong> · {SITE.tagline}</p>
-      <p class="note">요금은 매장이 공개한 정보를 모아 정리한 것으로, 실제와 다를 수 있어요. 예약 전 매장 예약 화면에서 꼭 확인하세요.</p>
-      <nav class="fnav">
-        <a href={link('/about/')}>사이트 소개</a>
-        <a href={link('/privacy/')}>개인정보처리방침</a>
-        <a href={link('/contact/')}>문의·정보 수정 요청</a>
-      </nav>
-    </div>
-  </footer>
+  {app || bare ? <slot /> : <>
+    <header class="top">
+      <div class="wrap bar">
+        <a class="logo" href={link('/')}><Fragment set:html={LOGO(28)} /><span>{SITE.name}</span></a>
+        <a class="btn" href={link('/')}>지도 보기</a>
+      </div>
+    </header>
+    <main><slot /></main>
   </>}
+  {!app && (
+    <footer class="foot">
+      <div class="wrap">
+        <p><strong>{SITE.name}</strong> · {SITE.tagline}</p>
+        <p class="note">요금은 매장이 공개한 정보를 모아 30분 기준으로 맞춘 것이에요. 예약 전 매장 예약 화면에서 꼭 확인하세요.</p>
+        <nav class="fnav">
+          <a href={link('/about/')}>사이트 소개</a>
+          <a href={link('/privacy/')}>개인정보처리방침</a>
+          <a href={link('/contact/')}>문의·정보 수정 요청</a>
+        </nav>
+        <div class="fth"><ThemePicker /></div>
+      </div>
+    </footer>
+  )}
+  {/* 광고: 화면에 보일 때만 채웁니다 (숨겨진 목록 안 광고가 빈 상태로 요청되지 않게) */}
+  <script is:inline>
+    (function () {
+      var io = 'IntersectionObserver' in window ? new IntersectionObserver(function (es) {
+        es.forEach(function (e) {
+          var el = e.target;
+          if (e.isIntersecting && el.offsetWidth > 0 && !el.dataset.done) {
+            el.dataset.done = '1'; io.unobserve(el);
+            try { (window.adsbygoogle = window.adsbygoogle || []).push({}); } catch (x) {}
+          }
+        });
+      }, { rootMargin: '200px' }) : null;
+      window.krmWatchAds = function () {
+        if (!io) return;
+        document.querySelectorAll('ins.adsbygoogle[data-lazy]:not([data-done])').forEach(function (el) { io.observe(el); });
+      };
+      document.addEventListener('DOMContentLoaded', window.krmWatchAds);
+    })();
+  </script>
 </body>
 </html>
 <style>
   .top { border-bottom: 1px solid var(--line); background: var(--bg); position: sticky; top: 0; z-index: 1000; }
-  .bar { display: flex; align-items: center; gap: 16px; min-height: 60px; flex-wrap: wrap; padding-block: 8px; }
-  .logo { font-weight: 800; font-size: 18px; text-decoration: none; letter-spacing: -0.02em; }
-  .logo::before { content: ""; display: inline-block; width: 12px; height: 12px; border-radius: 50%; background: var(--coral); box-shadow: 8px 0 0 var(--sun); margin-right: 18px; }
-  .hsearch { flex: 1 1 260px; max-width: 420px; margin-left: auto; }
-  .foot { background: var(--panel); margin-top: 48px; padding: 32px 0 48px; }
-  .fnav { display: flex; flex-wrap: wrap; gap: 8px 20px; font-size: 14px; }
-  .fnav a { min-height: 32px; display: inline-flex; align-items: center; }
+  .bar { display: flex; align-items: center; justify-content: space-between; gap: 16px; min-height: 56px; }
+  .logo { display: flex; align-items: center; gap: 8px; font-weight: 800; font-size: 17px; text-decoration: none; letter-spacing: -0.02em; min-height: 44px; }
+  .foot { background: var(--neutral); margin-top: 40px; padding: 28px 0 40px; }
+  .fnav { display: flex; flex-wrap: wrap; gap: 4px 20px; font-size: 14px; }
+  .fnav a { min-height: 36px; display: inline-flex; align-items: center; }
+  .fth { margin-top: 16px; }
 </style>

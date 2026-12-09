@@ -91,15 +91,23 @@ Vercel, Netlify도 같은 설정으로 됩니다.
    - `/ads.txt` 가 자동으로 채워집니다.
    - 디스플레이 광고 단위를 만들었다면 `PUBLIC_ADSENSE_SLOT_LIST`(동네 페이지 목록 아래), `PUBLIC_ADSENSE_SLOT_DETAIL`(매장 페이지 요금 아래)에 슬롯 ID를 넣으세요.
 
-## 카카오맵으로 바꾸기 (선택)
+## 지도 바꾸기 (네이버 지도 추천)
 
-오픈스트리트맵 기본 타일 서버는 트래픽이 많은 사이트에 쓰지 말라는 정책이 있습니다. 방문자가 늘면 카카오맵으로 바꾸세요.
+지도는 `src/scripts/map.ts` 한 파일에 있고, 키가 있는 순서대로 **네이버 → 카카오 → 오픈스트리트맵(Leaflet, 회색 처리)** 을 씁니다. 오픈스트리트맵 기본 타일 서버는 트래픽이 많은 사이트에 쓰지 말라는 정책이 있으니, 공개 전에 네이버 키를 넣으세요.
 
-1. [카카오 개발자](https://developers.kakao.com) → 앱 만들기 → JavaScript 키 복사
-2. 앱 설정 → 플랫폼 → Web 에 배포 도메인(그리고 `http://localhost:4321`) 등록
-3. `.env` 에 `PUBLIC_KAKAO_MAP_KEY=키` 넣고 재배포
+**네이버 지도 (추천)**
+1. [네이버 클라우드 플랫폼](https://console.ncloud.com) → Services → Maps → Application 등록 → Dynamic Map 선택
+2. 서비스 URL 에 `https://kjinlee.github.io` (자체 도메인이면 그 주소)와 `http://localhost:4321` 등록
+3. Client ID 를 저장소 Settings → Secrets and variables → Actions → **Variables** 에 `PUBLIC_NAVER_MAP_KEY_ID` 로 추가
+4. (선택) Maps → Style Editor 에서 회색 스타일을 만들어 스타일 ID 를 `PUBLIC_NAVER_MAP_STYLE_ID` 로 추가
+5. Actions 에서 배포를 다시 실행
 
-지도 코드는 `src/scripts/map.ts` 한 파일에 있고, 키가 있으면 카카오맵, 없으면 Leaflet을 씁니다. (카카오맵 연동 부분은 키가 없어 실제로 띄워 보지는 못했으니, 처음 켤 때 핀 위치를 한 번 확인하세요.)
+**카카오맵**: [카카오 개발자](https://developers.kakao.com)에서 JavaScript 키를 받아 `PUBLIC_KAKAO_MAP_KEY` 로 넣으세요 (플랫폼 → Web 에 도메인 등록 필요).
+
+## 색 테마 (임시)
+
+확정 전까지 4가지 색을 바꿔 볼 수 있어요: 지도 오른쪽 아래 팔레트 버튼, 페이지 맨 아래 "색 테마", 또는 주소 뒤에 `?theme=blue` / `berry` / `wood`.
+확정하면 `src/styles/global.css` 맨 위 설명대로 고른 테마 값만 `:root` 에 남기고, `ThemePicker.astro` 와 그 사용처를 지우면 됩니다.
 
 ## 파일 위치
 

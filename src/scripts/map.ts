@@ -1,137 +1,244 @@
-// 지도 어댑터: 카카오맵 키가 있으면 카카오맵, 없으면 Leaflet + 오픈스트리트맵.
-// 두 지도 모두 같은 메서드(setPins, fit, inView, onMove, highlight)를 제공합니다.
+// 지도 어댑터
+//  - PUBLIC_NAVER_MAP_KEY_ID 가 있으면 네이버 지도 (PUBLIC_NAVER_MAP_STYLE_ID 가 있으면 스타일 에디터 회색 스타일)
+//  - 없고 PUBLIC_KAKAO_MAP_KEY 가 있으면 카카오맵
+//  - 둘 다 없으면 Leaflet + 오픈스트리트맵 (회색조 필터)
+// 세 지도 모두 같은 메서드를 제공합니다.
 
 export type Mode = 'wd' | 'we';
-export interface Pin { id: string; name: string; short?: string; lat: number; lng: number; wd: [number, number] | null; we: [number, number] | null; url: string }
+export type Pad = [number, number, number, number]; // 위, 오른쪽, 아래, 왼쪽
+export interface Pin {
+  id: string; name: string; short: string; lat: number; lng: number;
+  wd: [number, number] | null; we: [number, number] | null;
+}
+export interface View { lat: number; lng: number; zoom: number }
 export interface MapApi {
-  setPins(pins: Pin[], mode: Mode, onClick: (id: string) => void): void;
-  /** pad: 지도 위를 덮는 패널만큼 여백 [위, 오른쪽, 아래, 왼쪽] px */
-  fit(pins: Pin[], pad?: [number, number, number, number]): void;
-  panTo(lat: number, lng: number, pad?: [number, number, number, number]): void;
-  resize(): void;
+  kind: 'naver' | 'kakao' | 'leaflet';
+  setPins(pins: Pin[], mode: Mode, lowIds: Set<string>, onClick: (id: string) => void): void;
+  highlight(id: string | null): void;
+  hover(id: string | null): void;
+  fit(pins: Pin[], pad: Pad): void;
+  panTo(lat: number, lng: number, pad: Pad): void;
   inView(lat: number, lng: number): boolean;
   onMove(cb: () => void): void;
-  highlight(id: string | null): void;
+  resize(): void;
+  getView(): View;
+  setView(v: View): void;
 }
 
-const short = (n: number) => (n / 10000).toFixed(1).replace(/\.0$/, '') + '만';
+/** 14000 → 1.4만, 12500 → 1.25만 */
+export const shortPrice = (n: number) => (n / 10000).toFixed(n % 1000 === 0 ? 1 : 2) + '만';
 
-/** 가격 말풍선 핀 요소 */
-export function pinEl(p: Pin, mode: Mode): HTMLElement {
+/** 가격 마커 버튼 */
+export function pinEl(p: Pin, mode: Mode, low: boolean): HTMLButtonElement {
   const r = p[mode];
   const el = document.createElement('button');
   el.type = 'button';
-  el.className = `ppin ${mode}` + (r ? '' : ' unk');
+  el.className = 'ppin' + (r ? '' : ' unk') + (low ? ' low' : '');
   el.dataset.id = p.id;
-  el.setAttribute('aria-label', `${p.name} ${r ? (mode === 'wd' ? '평일' : '주말') + ' 30분 ' + r[0].toLocaleString('ko-KR') + '원부터' : '요금 확인 필요'}`);
-  const price = document.createElement('b');
-  price.textContent = r ? short(r[0]) : '요금?';
-  el.append(price);
-  if (p.short) {
-    const nm = document.createElement('span');
-    nm.textContent = p.short;
-    el.append(nm);
-  }
+  const day = mode === 'wd' ? '평일' : '주말';
+  el.setAttribute('aria-label', `${p.name}, ${r ? `${day} 30분 ${r[0].toLocaleString('ko-KR')}원${r[0] !== r[1] ? '부터' : ''}` : '가격 미확인'}${low ? ', 최저' : ''}`);
+  const b = document.createElement('b');
+  b.textContent = r ? shortPrice(r[0]) + (r[0] !== r[1] ? '~' : '') : '가격 미확인';
+  const s = document.createElement('small');
+  s.textContent = p.short;
+  el.append(b, s);
   return el;
 }
 
+function wrap(node: HTMLElement) {
+  const w = document.createElement('div');
+  w.className = 'ppin-wrap';
+  w.style.position = 'relative';
+  w.style.width = '0';
+  w.style.height = '0';
+  w.append(node);
+  return w;
+}
+
+const env = import.meta.env as Record<string, string | undefined>;
+
 export async function createMap(el: HTMLElement, center: [number, number], zoom: number): Promise<MapApi> {
-  const key = import.meta.env.PUBLIC_KAKAO_MAP_KEY as string | undefined;
-  if (key) {
-    try { return await kakaoMap(el, center, zoom, key); } catch (e) { console.warn('카카오맵을 불러오지 못해 기본 지도로 바꿉니다.', e); }
+  const naverKey = env.PUBLIC_NAVER_MAP_KEY_ID;
+  const kakaoKey = env.PUBLIC_KAKAO_MAP_KEY;
+  if (naverKey) {
+    try { return await naverMap(el, center, zoom, naverKey, env.PUBLIC_NAVER_MAP_STYLE_ID); }
+    catch (e) { console.warn('네이버 지도를 불러오지 못해 기본 지도로 바꿉니다.', e); }
+  }
+  if (kakaoKey) {
+    try { return await kakaoMap(el, center, zoom, kakaoKey); }
+    catch (e) { console.warn('카카오맵을 불러오지 못해 기본 지도로 바꿉니다.', e); }
   }
   return leafletMap(el, center, zoom);
 }
 
+function loadScript(src: string): Promise<void> {
+  return new Promise((resolve, reject) => {
+    const s = document.createElement('script');
+    s.src = src;
+    s.onload = () => resolve();
+    s.onerror = () => reject(new Error('script load failed: ' + src));
+    document.head.append(s);
+  });
+}
+
+/** 공통: 마커 엘리먼트 관리 */
+function pinStore() {
+  const els = new Map<string, HTMLButtonElement>();
+  let sel: string | null = null;
+  let hov: string | null = null;
+  const paint = () => { for (const [k, n] of els) { n.classList.toggle('on', k === sel); n.classList.toggle('hover', k === hov); } };
+  return {
+    set(id: string, n: HTMLButtonElement) { els.set(id, n); },
+    clear() { els.clear(); },
+    highlight(id: string | null) { sel = id; paint(); },
+    hover(id: string | null) { hov = id; paint(); },
+    repaint: paint,
+  };
+}
+
+// ---------------- Leaflet + OSM (회색조) ----------------
 async function leafletMap(el: HTMLElement, center: [number, number], zoom: number): Promise<MapApi> {
   const L = (await import('leaflet')).default;
   await import('leaflet/dist/leaflet.css');
-  const map = L.map(el, { scrollWheelZoom: true, zoomControl: false }).setView(center, zoom);
+  el.classList.add('map-gray');
+  const map = L.map(el, { zoomControl: false, attributionControl: true }).setView(center, zoom);
   if (window.matchMedia('(min-width: 900px)').matches) L.control.zoom({ position: 'bottomright' }).addTo(map);
   L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
     maxZoom: 19,
     attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>',
   }).addTo(map);
-  let layer = L.layerGroup().addTo(map);
-  const els = new Map<string, HTMLElement>();
+  const layer = L.layerGroup().addTo(map);
+  const ps = pinStore();
   return {
-    setPins(pins, mode, onClick) {
-      layer.clearLayers(); els.clear();
+    kind: 'leaflet',
+    setPins(pins, mode, lowIds, onClick) {
+      layer.clearLayers(); ps.clear();
       for (const p of pins) {
-        const node = pinEl(p, mode);
+        const node = pinEl(p, mode, lowIds.has(p.id));
         node.addEventListener('click', (e) => { e.stopPropagation(); onClick(p.id); });
-        els.set(p.id, node);
+        ps.set(p.id, node);
         L.marker([p.lat, p.lng], {
           icon: L.divIcon({ className: 'ppin-wrap', html: node, iconSize: [0, 0], iconAnchor: [0, 0] }),
           keyboard: false,
         }).addTo(layer);
       }
+      ps.repaint();
     },
-    fit(pins, pad = [60, 40, 60, 40]) {
+    highlight: ps.highlight,
+    hover: ps.hover,
+    fit(pins, pad) {
       if (!pins.length) return;
       const b = L.latLngBounds(pins.map((p) => [p.lat, p.lng] as [number, number]));
       map.fitBounds(b, { paddingTopLeft: [pad[3], pad[0]], paddingBottomRight: [pad[1], pad[2]], maxZoom: 15 });
     },
-    panTo(lat, lng, pad = [0, 0, 0, 0]) {
-      // 패널에 가리지 않는 영역의 가운데로 이동
+    panTo(lat, lng, pad) {
       const size = map.getSize();
       const target = L.point((pad[3] + size.x - pad[1]) / 2, (pad[0] + size.y - pad[2]) / 2);
       const cur = map.latLngToContainerPoint([lat, lng]);
       map.panBy(cur.subtract(target), { animate: true });
     },
-    resize: () => map.invalidateSize(),
     inView: (lat, lng) => map.getBounds().contains([lat, lng]),
     onMove: (cb) => map.on('moveend', cb),
-    highlight(id) { for (const [k, n] of els) n.classList.toggle('on', k === id); },
+    resize: () => map.invalidateSize(),
+    getView: () => { const c = map.getCenter(); return { lat: c.lat, lng: c.lng, zoom: map.getZoom() }; },
+    setView: (v) => map.setView([v.lat, v.lng], v.zoom, { animate: false }),
   };
 }
 
-declare global { interface Window { kakao: any } }
+// ---------------- 네이버 지도 ----------------
+declare global { interface Window { naver: any; kakao: any } }
 
-function loadKakao(key: string): Promise<any> {
-  return new Promise((resolve, reject) => {
-    if (window.kakao?.maps) return window.kakao.maps.load(() => resolve(window.kakao));
-    const s = document.createElement('script');
-    s.src = `https://dapi.kakao.com/v2/maps/sdk.js?appkey=${encodeURIComponent(key)}&autoload=false`;
-    s.onload = () => window.kakao.maps.load(() => resolve(window.kakao));
-    s.onerror = reject;
-    document.head.append(s);
-  });
+async function naverMap(el: HTMLElement, center: [number, number], zoom: number, key: string, styleId?: string): Promise<MapApi> {
+  if (!window.naver?.maps) {
+    await loadScript(`https://oapi.map.naver.com/openapi/v3/maps.js?ncpKeyId=${encodeURIComponent(key)}${styleId ? '&submodules=gl' : ''}`);
+  }
+  const N = window.naver.maps;
+  const desk = window.matchMedia('(min-width: 900px)').matches;
+  const opts: any = {
+    center: new N.LatLng(center[0], center[1]),
+    zoom,
+    zoomControl: desk,
+    zoomControlOptions: { position: N.Position.RIGHT_BOTTOM },
+    mapDataControl: false,
+    scaleControl: false,
+  };
+  if (styleId) { opts.gl = true; opts.customStyleId = styleId; }
+  const map = new N.Map(el, opts);
+  let markers: any[] = [];
+  const ps = pinStore();
+  return {
+    kind: 'naver',
+    setPins(pins, mode, lowIds, onClick) {
+      markers.forEach((m) => m.setMap(null)); markers = []; ps.clear();
+      for (const p of pins) {
+        const node = pinEl(p, mode, lowIds.has(p.id));
+        ps.set(p.id, node);
+        const m = new N.Marker({ position: new N.LatLng(p.lat, p.lng), map, icon: { content: wrap(node), anchor: new N.Point(0, 0) } });
+        N.Event.addListener(m, 'click', () => onClick(p.id));
+        markers.push(m);
+      }
+      ps.repaint();
+    },
+    highlight: ps.highlight,
+    hover: ps.hover,
+    fit(pins, pad) {
+      if (!pins.length) return;
+      if (pins.length === 1) { map.setCenter(new N.LatLng(pins[0].lat, pins[0].lng)); map.setZoom(15); return; }
+      const first = new N.LatLng(pins[0].lat, pins[0].lng);
+      const b = new N.LatLngBounds(first, first);
+      pins.forEach((p) => b.extend(new N.LatLng(p.lat, p.lng)));
+      map.fitBounds(b, { top: pad[0], right: pad[1], bottom: pad[2], left: pad[3] });
+    },
+    panTo(lat, lng, pad) {
+      // 점을 지도 가운데에 둔 뒤, 패널에 가리지 않는 영역의 가운데로 옮김
+      map.setCenter(new N.LatLng(lat, lng));
+      map.panBy(new N.Point(-(pad[3] - pad[1]) / 2, -(pad[0] - pad[2]) / 2));
+    },
+    inView: (lat, lng) => map.getBounds().hasLatLng(new N.LatLng(lat, lng)),
+    onMove: (cb) => N.Event.addListener(map, 'idle', cb),
+    resize: () => N.Event.trigger(map, 'resize'),
+    getView: () => { const c = map.getCenter(); return { lat: c.lat(), lng: c.lng(), zoom: map.getZoom() }; },
+    setView: (v) => { map.setCenter(new N.LatLng(v.lat, v.lng)); map.setZoom(v.zoom, false); },
+  };
 }
 
+// ---------------- 카카오맵 ----------------
 async function kakaoMap(el: HTMLElement, center: [number, number], zoom: number, key: string): Promise<MapApi> {
-  const kakao = await loadKakao(key);
-  const level = Math.max(1, Math.min(14, 19 - zoom)); // Leaflet 줌 → 카카오 레벨 대략 변환
-  const map = new kakao.maps.Map(el, { center: new kakao.maps.LatLng(center[0], center[1]), level });
+  if (!window.kakao?.maps) await loadScript(`https://dapi.kakao.com/v2/maps/sdk.js?appkey=${encodeURIComponent(key)}&autoload=false`);
+  const kakao = await new Promise<any>((res) => window.kakao.maps.load(() => res(window.kakao)));
+  const toLevel = (z: number) => Math.max(1, Math.min(14, 19 - z));
+  const map = new kakao.maps.Map(el, { center: new kakao.maps.LatLng(center[0], center[1]), level: toLevel(zoom) });
   if (window.matchMedia('(min-width: 900px)').matches) map.addControl(new kakao.maps.ZoomControl(), kakao.maps.ControlPosition.BOTTOMRIGHT);
   let overlays: any[] = [];
-  const els = new Map<string, HTMLElement>();
+  const ps = pinStore();
   return {
-    setPins(pins, mode, onClick) {
-      overlays.forEach((o) => o.setMap(null)); overlays = []; els.clear();
+    kind: 'kakao',
+    setPins(pins, mode, lowIds, onClick) {
+      overlays.forEach((o) => o.setMap(null)); overlays = []; ps.clear();
       for (const p of pins) {
-        const node = pinEl(p, mode);
+        const node = pinEl(p, mode, lowIds.has(p.id));
         node.addEventListener('click', () => onClick(p.id));
-        els.set(p.id, node);
-        overlays.push(new kakao.maps.CustomOverlay({ position: new kakao.maps.LatLng(p.lat, p.lng), content: node, yAnchor: 1.15, clickable: true, map }));
+        ps.set(p.id, node);
+        overlays.push(new kakao.maps.CustomOverlay({ position: new kakao.maps.LatLng(p.lat, p.lng), content: wrap(node), xAnchor: 0, yAnchor: 0, clickable: true, map }));
       }
+      ps.repaint();
     },
-    fit(pins, pad = [60, 40, 60, 40]) {
+    highlight: ps.highlight,
+    hover: ps.hover,
+    fit(pins, pad) {
       if (!pins.length) return;
       const b = new kakao.maps.LatLngBounds();
       pins.forEach((p) => b.extend(new kakao.maps.LatLng(p.lat, p.lng)));
       map.setBounds(b, pad[0], pad[1], pad[2], pad[3]);
     },
-    panTo(lat, lng, pad = [0, 0, 0, 0]) {
-      const proj = map.getProjection();
-      const el2 = map.getNode() as HTMLElement;
-      const cur = proj.containerPointFromCoords(new kakao.maps.LatLng(lat, lng));
-      const tx = (pad[3] + el2.clientWidth - pad[1]) / 2, ty = (pad[0] + el2.clientHeight - pad[2]) / 2;
-      map.panBy(cur.x - tx, cur.y - ty);
+    panTo(lat, lng, pad) {
+      map.setCenter(new kakao.maps.LatLng(lat, lng));
+      map.panBy(-(pad[3] - pad[1]) / 2, -(pad[0] - pad[2]) / 2);
     },
-    resize: () => map.relayout(),
     inView: (lat, lng) => map.getBounds().contain(new kakao.maps.LatLng(lat, lng)),
     onMove: (cb) => kakao.maps.event.addListener(map, 'idle', cb),
-    highlight(id) { for (const [k, n] of els) n.classList.toggle('on', k === id); },
+    resize: () => map.relayout(),
+    getView: () => { const c = map.getCenter(); return { lat: c.getLat(), lng: c.getLng(), zoom: 19 - map.getLevel() }; },
+    setView: (v) => { map.setLevel(toLevel(v.zoom)); map.setCenter(new kakao.maps.LatLng(v.lat, v.lng)); },
   };
 }

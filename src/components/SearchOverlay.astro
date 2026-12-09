@@ -1,0 +1,277 @@
+---
+// 전체 화면 검색 (휴대폰) / 가운데 패널 (PC)
+// 열기: data-open-search 가 붙은 요소를 누르면 열려요. 뒤로가기 버튼으로 닫혀요.
+import { link } from '../lib/paths';
+import { ICON } from '../lib/icons';
+import { areas, stores, storesIn, areaStats, getArea, per30, place, num } from '../lib/data';
+
+const areaIdx = areas.map((a) => {
+  const st = areaStats(storesIn(a.slug));
+  return { slug: a.slug, name: a.name, region: a.region, count: st.count, min: st.cheapest?.v ?? null, url: link(`/${a.slug}/`), center: a.center, keys: [a.name, a.region, ...a.aliases].join(' ') };
+});
+const storeIdx = stores.map((s) => {
+  const wd = per30(s, 'weekday');
+  return {
+    id: s.slug, name: s.name, area: s.area, areaName: getArea(s.area).name, place: place(s), geo: s.lat != null,
+    wd: wd ? num(wd[0]) + '원' + (wd[0] !== wd[1] ? '~' : '') : null,
+    url: link(`/${s.area}/${s.slug}/`), mapUrl: link(`/${s.area}/`) + `?s=${s.slug}`,
+    keys: `${s.name} ${s.brand} ${s.branch} ${s.dong} ${getArea(s.area).name}`,
+  };
+});
+---
+<div class="so" data-search-overlay hidden role="dialog" aria-modal="true" aria-label="동네·키즈룸 검색">
+  <div class="so-panel">
+    <div class="so-head">
+      <button type="button" class="ib" data-so-close aria-label="검색 닫기"><Fragment set:html={ICON.back} /></button>
+      <label class="so-input">
+        <span class="sr">동네 또는 키즈룸 이름</span>
+        <input type="search" data-so-q placeholder="동네 또는 키즈룸 이름" autocomplete="off" enterkeyhint="search" />
+        <button type="button" class="so-clear" data-so-clear aria-label="입력 지우기" hidden><Fragment set:html={ICON.close} /></button>
+      </label>
+    </div>
+
+    <div class="so-body">
+      <div data-so-empty>
+        <button type="button" class="so-here" data-so-here><Fragment set:html={ICON.locate} />현재 위치에서 찾기</button>
+        <p class="so-msg" data-so-geo-msg hidden></p>
+        <div class="so-sec" data-so-recent-wrap hidden>
+          <div class="so-h"><span>최근 검색</span><button type="button" class="so-link" data-so-recent-clear>전체 삭제</button></div>
+          <div class="so-recent" data-so-recent></div>
+        </div>
+        <div class="so-sec">
+          <div class="so-h"><span>정리된 동네</span></div>
+          <ul class="so-list">
+            {areaIdx.map((a) => (
+              <li><a class="so-area" href={a.url}>
+                <span class="tile" aria-hidden="true"><Fragment set:html={ICON.map} /></span>
+                <span class="txt"><strong>{a.name}</strong> <em>{a.region}</em><small class="num">{a.count}곳{a.min ? ` · 평일 30분 ${num(a.min)}원부터` : ''}</small></span>
+                <span class="chev"><Fragment set:html={ICON.chevRight} /></span>
+              </a></li>
+            ))}
+            <li><a class="so-area" href={link('/contact/')}>
+              <span class="tile dashed" aria-hidden="true"><Fragment set:html={ICON.plus} /></span>
+              <span class="txt"><strong>우리 동네 추가 요청</strong><small>요청이 많은 동네부터 정리해요</small></span>
+              <span class="chev"><Fragment set:html={ICON.chevRight} /></span>
+            </a></li>
+          </ul>
+        </div>
+      </div>
+
+      <div data-so-results hidden></div>
+
+      <div class="so-none" data-so-none hidden>
+        <p class="so-none-t" data-so-none-t></p>
+        <p class="so-none-s">요청이 많은 동네부터 정리해요</p>
+        <a class="btn btn-dark" href={link('/contact/')} data-so-request>추가 요청하기</a>
+      </div>
+    </div>
+  </div>
+  <script type="application/json" data-so-data set:html={JSON.stringify({ areas: areaIdx, stores: storeIdx })} />
+</div>
+
+<script>
+  type A = { slug: string; name: string; region: string; count: number; min: number | null; url: string; center: [number, number]; keys: string };
+  type S = { id: string; name: string; area: string; areaName: string; place: string; geo: boolean; wd: string | null; url: string; mapUrl: string; keys: string };
+  const root = document.querySelector<HTMLElement>('[data-search-overlay]');
+  if (root) {
+    const data: { areas: A[]; stores: S[] } = JSON.parse(root.querySelector('[data-so-data]')!.textContent || '{}');
+    const q = root.querySelector<HTMLInputElement>('[data-so-q]')!;
+    const clear = root.querySelector<HTMLButtonElement>('[data-so-clear]')!;
+    const vEmpty = root.querySelector<HTMLElement>('[data-so-empty]')!;
+    const vRes = root.querySelector<HTMLElement>('[data-so-results]')!;
+    const vNone = root.querySelector<HTMLElement>('[data-so-none]')!;
+    const recentWrap = root.querySelector<HTMLElement>('[data-so-recent-wrap]')!;
+    const recentBox = root.querySelector<HTMLElement>('[data-so-recent]')!;
+    const geoMsg = root.querySelector<HTMLElement>('[data-so-geo-msg]')!;
+    const KEY = 'krm-recent';
+    const norm = (s: string) => s.toLowerCase().replace(/\s+/g, '');
+    let pushed = false;
+
+    const getRecent = (): string[] => { try { return JSON.parse(localStorage.getItem(KEY) || '[]'); } catch { return []; } };
+    const saveRecent = (t: string) => {
+      t = t.trim(); if (!t) return;
+      const list = [t, ...getRecent().filter((x) => x !== t)].slice(0, 6);
+      try { localStorage.setItem(KEY, JSON.stringify(list)); } catch {}
+    };
+    const drawRecent = () => {
+      const list = getRecent();
+      recentWrap.hidden = list.length === 0;
+      recentBox.replaceChildren(...list.map((t) => {
+        const chip = document.createElement('span'); chip.className = 'rc';
+        const b = document.createElement('button'); b.type = 'button'; b.className = 'rc-t'; b.textContent = t;
+        b.addEventListener('click', () => { q.value = t; draw(); q.focus(); });
+        const x = document.createElement('button'); x.type = 'button'; x.className = 'rc-x'; x.setAttribute('aria-label', `${t} 삭제`); x.innerHTML = '&times;';
+        x.addEventListener('click', () => { try { localStorage.setItem(KEY, JSON.stringify(getRecent().filter((r) => r !== t))); } catch {} drawRecent(); });
+        chip.append(b, x); return chip;
+      }));
+    };
+    root.querySelector('[data-so-recent-clear]')!.addEventListener('click', () => { try { localStorage.removeItem(KEY); } catch {} drawRecent(); });
+
+    // 입력한 글자를 굵게
+    const mark = (text: string, query: string) => {
+      const frag = document.createDocumentFragment();
+      const i = text.toLowerCase().indexOf(query.toLowerCase().trim());
+      if (!query.trim() || i < 0) { frag.append(text); return frag; }
+      const b = document.createElement('b'); b.textContent = text.slice(i, i + query.trim().length);
+      frag.append(text.slice(0, i), b, text.slice(i + query.trim().length));
+      return frag;
+    };
+    const head = (t: string, n?: number) => {
+      const h = document.createElement('div'); h.className = 'so-h';
+      const s = document.createElement('span'); s.textContent = t;
+      if (n != null) { const c = document.createElement('em'); c.textContent = ' ' + n; s.append(c); }
+      h.append(s); return h;
+    };
+    const go = (href: string) => { saveRecent(q.value); location.href = href; };
+
+    const draw = () => {
+      const raw = q.value; const t = norm(raw);
+      clear.hidden = !raw;
+      if (!t) { vEmpty.hidden = false; vRes.hidden = true; vNone.hidden = true; drawRecent(); return; }
+      const as = data.areas.filter((a) => norm(a.keys).includes(t));
+      const ss = data.stores.filter((s) => norm(s.keys).includes(t));
+      vEmpty.hidden = true;
+      if (!as.length && !ss.length) {
+        vRes.hidden = true; vNone.hidden = false;
+        const w = raw.trim(); const c = w.charCodeAt(w.length - 1);
+        const eun = c >= 0xac00 && c <= 0xd7a3 && (c - 0xac00) % 28 !== 0 ? '은' : '는';
+        root.querySelector('[data-so-none-t]')!.textContent = `'${w}'${eun} 아직 정리 전이에요`;
+        return;
+      }
+      vNone.hidden = true; vRes.hidden = false;
+      const out: Node[] = [];
+      if (as.length) {
+        out.push(head('동네'));
+        const ul = document.createElement('ul'); ul.className = 'so-list';
+        for (const a of as) {
+          const li = document.createElement('li');
+          const btn = document.createElement('a'); btn.className = 'so-area'; btn.href = a.url;
+          btn.addEventListener('click', (e) => { e.preventDefault(); go(a.url); });
+          const tile = document.createElement('span'); tile.className = 'tile'; tile.innerHTML = root.querySelector('.so-area .tile')!.innerHTML;
+          const tx = document.createElement('span'); tx.className = 'txt';
+          const st = document.createElement('strong'); st.append(mark(a.name + ' 무인키즈카페', raw));
+          const sm = document.createElement('small'); sm.className = 'num'; sm.textContent = `${a.region} · ${a.count}곳${a.min ? ` · 평일 ${a.min.toLocaleString('ko-KR')}원부터` : ''}`;
+          tx.append(st, sm);
+          btn.append(tile, tx); li.append(btn); ul.append(li);
+        }
+        out.push(ul);
+      }
+      if (ss.length) {
+        if (as.length) { const gap = document.createElement('div'); gap.className = 'so-gap'; out.push(gap); }
+        out.push(head('키즈룸', ss.length));
+        const ul = document.createElement('ul'); ul.className = 'so-list';
+        for (const s of ss) {
+          const li = document.createElement('li');
+          const href = s.geo ? s.mapUrl : s.url;
+          const a = document.createElement('a'); a.className = 'so-store'; a.href = href;
+          a.addEventListener('click', (e) => {
+            e.preventDefault();
+            // 같은 동네 지도 화면이면 페이지 이동 없이 바로 선택
+            const ev = new CustomEvent('krm:select', { detail: { id: s.id, area: s.area }, cancelable: true });
+            if (s.geo && !document.dispatchEvent(ev)) { saveRecent(q.value); close(); return; }
+            go(href);
+          });
+          const tx = document.createElement('span'); tx.className = 'txt';
+          const nm = document.createElement('span'); nm.className = 'nm'; nm.append(mark(s.name, raw));
+          const mt = document.createElement('small'); mt.textContent = s.geo ? s.place : '위치 확인 중 · 상세 보기';
+          tx.append(nm, mt);
+          const pr = document.createElement('span'); pr.className = 'pr';
+          const lb = document.createElement('small'); lb.textContent = '평일 30분';
+          const v = document.createElement('b'); v.className = 'num'; v.textContent = s.wd ?? '미확인';
+          if (!s.wd) v.classList.add('unk');
+          pr.append(lb, v);
+          a.append(tx, pr); li.append(a); ul.append(li);
+        }
+        out.push(ul);
+      }
+      vRes.replaceChildren(...out);
+    };
+
+    const open = () => {
+      root.hidden = false;
+      document.documentElement.classList.add('so-open');
+      if (!pushed) { history.pushState({ krmSearch: 1 }, '', '#search'); pushed = true; }
+      draw();
+      setTimeout(() => q.focus(), 30);
+    };
+    const close = () => {
+      if (root.hidden) return;
+      root.hidden = true;
+      document.documentElement.classList.remove('so-open');
+      if (pushed) { pushed = false; if (history.state?.krmSearch) history.back(); }
+    };
+    window.addEventListener('popstate', () => { if (!root.hidden) { pushed = false; root.hidden = true; document.documentElement.classList.remove('so-open'); } });
+    document.addEventListener('click', (e) => { const t = (e.target as HTMLElement).closest('[data-open-search]'); if (t) { e.preventDefault(); open(); } });
+    root.querySelector('[data-so-close]')!.addEventListener('click', close);
+    root.addEventListener('keydown', (e) => { if (e.key === 'Escape') close(); });
+    q.addEventListener('input', draw);
+    q.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter') { const first = vRes.querySelector<HTMLAnchorElement>('a'); if (first) first.click(); }
+    });
+    clear.addEventListener('click', () => { q.value = ''; draw(); q.focus(); });
+    root.querySelector<HTMLAnchorElement>('[data-so-request]')!.addEventListener('click', () => saveRecent(q.value));
+
+    // 현재 위치에서 가장 가까운 정리된 동네로
+    root.querySelector('[data-so-here]')!.addEventListener('click', () => {
+      geoMsg.hidden = false; geoMsg.textContent = '현재 위치를 확인하는 중이에요…';
+      if (!navigator.geolocation) { geoMsg.textContent = '이 브라우저에서는 위치를 쓸 수 없어요.'; return; }
+      navigator.geolocation.getCurrentPosition((pos) => {
+        const { latitude: la, longitude: ln } = pos.coords;
+        const km = (a: A) => { const dy = (a.center[0] - la) * 111, dx = (a.center[1] - ln) * 88; return Math.hypot(dx, dy); };
+        const near = [...data.areas].sort((x, y) => km(x) - km(y))[0];
+        if (near && km(near) < 30) location.href = near.url;
+        else geoMsg.textContent = '가까운 곳에 아직 정리된 동네가 없어요. 아래에서 추가 요청을 남겨 주세요.';
+      }, () => { geoMsg.textContent = '위치 권한이 없어 찾지 못했어요. 동네 이름으로 검색해 주세요.'; }, { timeout: 8000 });
+    });
+  }
+</script>
+
+<style>
+  .so { position: fixed; inset: 0; z-index: 5000; background: var(--bg); }
+  .so-panel { height: 100%; display: flex; flex-direction: column; }
+  .so-head { display: flex; align-items: center; gap: 4px; padding: max(10px, env(safe-area-inset-top)) 12px 10px 4px; border-bottom: 1px solid var(--line); }
+  .ib { width: 44px; height: 44px; display: grid; place-items: center; border: 0; background: none; cursor: pointer; flex: none; }
+  .so-input { flex: 1; height: 48px; border: 2px solid var(--ink); border-radius: 10px; display: flex; align-items: center; padding: 0 2px 0 14px; }
+  .so-input input { flex: 1; border: 0; outline: 0; font: inherit; font-size: 16px; font-weight: 500; background: none; min-width: 0; color: var(--ink); }
+  .so-input input::-webkit-search-cancel-button { display: none; }
+  .so-clear { width: 40px; height: 40px; border: 0; background: none; display: grid; place-items: center; color: var(--sub); cursor: pointer; }
+  .so-body { flex: 1; overflow-y: auto; overscroll-behavior: contain; padding-bottom: max(24px, env(safe-area-inset-bottom)); }
+  .so-here { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 52px; padding: 0 16px; border: 0; border-bottom: 8px solid var(--neutral); background: none; font-size: 15px; font-weight: 700; cursor: pointer; text-align: left; }
+  .so-msg { margin: 0; padding: 10px 16px; font-size: 13px; color: var(--sub); border-bottom: 1px solid var(--line); }
+  .so-sec { padding-bottom: 4px; }
+  :global(.so-h) { display: flex; justify-content: space-between; align-items: center; padding: 18px 16px 8px; font-size: 13px; font-weight: 800; color: var(--ink-3); }
+  :global(.so-h em) { font-style: normal; font-weight: 500; color: var(--sub); }
+  .so-link { border: 0; background: none; font-size: 13px; color: var(--sub); min-height: 36px; cursor: pointer; }
+  .so-recent { display: flex; flex-wrap: wrap; gap: 6px; padding: 0 16px 8px; }
+  :global(.so .rc) { display: inline-flex; align-items: center; height: 36px; border: 1px solid var(--line); border-radius: 18px; padding-left: 12px; }
+  :global(.so .rc-t) { border: 0; background: none; font-size: 14px; cursor: pointer; padding: 0; height: 34px; }
+  :global(.so .rc-x) { width: 32px; height: 34px; border: 0; background: none; font-size: 18px; color: var(--sub); cursor: pointer; }
+  :global(.so .so-list) { list-style: none; margin: 0; padding: 0; }
+  :global(.so .so-area) { display: flex; align-items: center; gap: 12px; padding: 10px 16px; min-height: 64px; text-decoration: none; color: var(--ink); }
+  :global(.so .tile) { width: 40px; height: 40px; border-radius: 8px; background: var(--neutral); display: grid; place-items: center; flex: none; }
+  :global(.so .tile.dashed) { background: none; border: 1.5px dashed #A3A8B1; }
+  :global(.so .txt) { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+  :global(.so .txt strong) { font-size: 16px; line-height: 22px; font-weight: 500; }
+  :global(.so .txt strong b), :global(.so .nm b) { font-weight: 800; }
+  .so-area .txt strong { font-weight: 800; }
+  :global(.so .txt em) { font-style: normal; font-size: 13px; color: var(--sub); }
+  :global(.so .txt small) { font-size: 13px; color: var(--sub); line-height: 19px; }
+  :global(.so .chev) { color: var(--faint); }
+  :global(.so .so-gap) { height: 8px; background: var(--neutral); }
+  :global(.so .so-store) { display: flex; align-items: center; gap: 10px; padding: 8px 16px; min-height: 60px; border-bottom: 1px solid var(--line-2); text-decoration: none; color: var(--ink-3); }
+  :global(.so .so-store .nm) { font-size: 15px; line-height: 22px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  :global(.so .so-store small) { font-size: 12px; color: var(--sub); }
+  :global(.so .so-store .pr) { flex: none; text-align: right; display: flex; flex-direction: column; }
+  :global(.so .so-store .pr small) { font-size: 11px; line-height: 14px; }
+  :global(.so .so-store .pr b) { font-size: 16px; font-weight: 800; color: var(--ink); }
+  :global(.so .so-store .pr b.unk) { font-size: 14px; color: var(--sub); }
+  .so-none { padding: 48px 24px; text-align: center; }
+  .so-none-t { font-size: 17px; font-weight: 800; margin: 0; }
+  .so-none-s { font-size: 13px; color: var(--sub); margin: 6px 0 16px; }
+  :global(html.so-open) { overflow: hidden; }
+  @media (min-width: 900px) {
+    .so { background: rgba(25, 26, 32, 0.4); display: grid; place-items: start center; padding-top: 72px; }
+    .so[hidden] { display: none; }
+    .so-panel { height: auto; max-height: calc(100vh - 120px); width: min(560px, 92vw); background: var(--bg); border-radius: var(--radius-l); box-shadow: var(--shadow-card); overflow: hidden; }
+  }
+</style>

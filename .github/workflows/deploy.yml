@@ -27,6 +27,8 @@ jobs:
       PUBLIC_GOOGLE_VERIFICATION: ${{ vars.PUBLIC_GOOGLE_VERIFICATION }}
       PUBLIC_NAVER_VERIFICATION: ${{ vars.PUBLIC_NAVER_VERIFICATION }}
       PUBLIC_KAKAO_MAP_KEY: ${{ vars.PUBLIC_KAKAO_MAP_KEY }}
+      PUBLIC_NAVER_MAP_KEY_ID: ${{ vars.PUBLIC_NAVER_MAP_KEY_ID }}
+      PUBLIC_NAVER_MAP_STYLE_ID: ${{ vars.PUBLIC_NAVER_MAP_STYLE_ID }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4

@@ -61,6 +61,13 @@ Node.js 18.20 이상이 필요합니다. 키 없이도 오픈스트리트맵 지
 
 ## 배포 (무료)
 
+**GitHub Pages (설정 완료):** `main` 브랜치에 푸시하면 `.github/workflows/deploy.yml` 이 자동으로 빌드해서
+`https://<아이디>.github.io/kidsroom-map/` 에 올립니다. 처음 한 번만 저장소 **Settings → Pages → Source 를 "GitHub Actions"** 로 바꾸세요.
+환경 변수(애드센스 ID, 검색엔진 확인 코드 등)는 저장소 **Settings → Secrets and variables → Actions → Variables** 에 같은 이름으로 넣으면 됩니다.
+
+> 검색 유입(SEO)이 목적이면 나중에 자체 도메인을 연결하세요. `github.io` 하위 경로는 robots.txt 가 도메인 최상위에 놓이지 않고, 애드센스도 자체 도메인을 요구합니다.
+> 자체 도메인 연결 후에는 Variables 에 `SITE_URL=https://내도메인`, `BASE_PATH=/` 를 넣으면 됩니다.
+
 **Cloudflare Pages** 기준:
 1. 이 폴더를 GitHub 저장소에 올립니다.
 2. Cloudflare Pages → 새 프로젝트 → 저장소 연결

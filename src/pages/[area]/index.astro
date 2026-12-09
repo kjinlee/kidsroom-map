@@ -1,7 +1,7 @@
 ---
 import { link } from '../../lib/paths';
 import Base from '../../layouts/Base.astro';
-import AreaExplorer from '../../components/AreaExplorer.astro';
+import MapApp from '../../components/MapApp.astro';
 import AdSlot from '../../components/AdSlot.astro';
 import { areas, storesIn, areaStats, won, ym, per30, josa, type Area } from '../../lib/data';
 
@@ -58,40 +58,32 @@ const jsonld = [
 ];
 const cheap3 = list.filter((s) => s.price).sort((a, b) => per30(a, 'weekday')![0] - per30(b, 'weekday')![0]).slice(0, 3);
 ---
-<Base title={title} description={description} jsonld={jsonld}>
-  <div class="wrap section">
-    <nav class="crumbs" aria-label="위치"><a href={link('/')}>홈</a> › {area.name}</nav>
-    <h1>{title}</h1>
-    <p class="intro">
-      {area.region} {area.name}의 무인 키즈카페·키즈파티룸 <strong>{st.count}곳</strong>을 모았어요.
-      {st.cheapest && <>평일 30분은 <strong class="price wd">{won(st.cheapest.v)}</strong>부터, </>}
-      {st.priciest && <>주말엔 최고 <strong class="price we">{won(st.priciest.v)}</strong>까지 받아요. </>}
-      핀을 누르면 매장이 목록에서 표시돼요.
-    </p>
-
-    <AreaExplorer area={area} list={list} />
+<Base title={title} description={description} jsonld={jsonld} app>
+  <MapApp stores={list} center={area.center} zoom={area.zoom} mapLabel={`${area.name} 무인키즈카페 지도`}>
+    <Fragment slot="intro">
+      <nav class="crumbs" aria-label="위치"><a href={link('/')}>홈</a> › {area.name}</nav>
+      <h1>{title}</h1>
+      <p>
+        {area.region} {area.name}의 무인 키즈카페·키즈파티룸 {st.count}곳.
+        {st.cheapest && <> 평일 30분 <strong class="price wd">{won(st.cheapest.v)}</strong>부터,</>}
+        {st.priciest && <> 주말 최고 <strong class="price we">{won(st.priciest.v)}</strong>.</>}
+        {' '}핀을 누르면 매장 요금이 바로 보여요.
+      </p>
+    </Fragment>
 
     <AdSlot slot={import.meta.env.PUBLIC_ADSENSE_SLOT_LIST} />
 
-    <section class="section summary">
+    <section class="summary">
       <h2>{area.name} 무인키즈카페 한눈에 정리</h2>
-      <div class="cols">
-        <div>
-          <h3>평일에 가장 저렴한 곳</h3>
-          <ol>{cheap3.map((s) => <li><a href={link(`/${area.slug}/${s.slug}/`)}>{s.name}</a> · <span class="price wd">{won(per30(s, 'weekday')![0])}</span>부터</li>)}</ol>
-        </div>
-        <div>
-          <h3>24시간 운영</h3>
-          {st.open24.length ? <ul>{st.open24.map((s) => <li><a href={link(`/${area.slug}/${s.slug}/`)}>{s.name}</a></li>)}</ul> : <p class="muted">없음</p>}
-        </div>
-        <div>
-          <h3>워터룸이 있는 곳</h3>
-          {st.water.length ? <ul>{st.water.map((s) => <li><a href={link(`/${area.slug}/${s.slug}/`)}>{s.name}</a></li>)}</ul> : <p class="muted">없음</p>}
-        </div>
-      </div>
+      <h3>평일에 가장 저렴한 곳</h3>
+      <ol>{cheap3.map((s) => <li><a href={link(`/${area.slug}/${s.slug}/`)}>{s.name}</a> · <span class="price wd">{won(per30(s, 'weekday')![0])}</span>부터</li>)}</ol>
+      <h3>24시간 운영</h3>
+      {st.open24.length ? <ul>{st.open24.map((s) => <li><a href={link(`/${area.slug}/${s.slug}/`)}>{s.name}</a></li>)}</ul> : <p class="muted">없음</p>}
+      <h3>워터룸이 있는 곳</h3>
+      {st.water.length ? <ul>{st.water.map((s) => <li><a href={link(`/${area.slug}/${s.slug}/`)}>{s.name}</a></li>)}</ul> : <p class="muted">없음</p>}
     </section>
 
-    <section class="section">
+    <section class="faq">
       <h2>자주 묻는 질문</h2>
       {faqs.map((f) => (
         <details>
@@ -101,13 +93,17 @@ const cheap3 = list.filter((s) => s.price).sort((a, b) => per30(a, 'weekday')![0
       ))}
     </section>
 
-    <p class="note">요금은 {month}에 각 매장이 공개한 정보를 기준으로 정리했어요. 시간대·인원에 따라 달라질 수 있으니 예약 화면에서 최종 금액을 확인하세요. 바뀐 정보가 있다면 <a href={link('/contact/')}>알려 주세요</a>.</p>
-  </div>
+    <p class="note">요금은 {month}에 각 매장이 공개한 정보를 기준으로 정리했어요. 바뀐 정보가 있다면 <a href={link('/contact/')}>알려 주세요</a>.</p>
+  </MapApp>
 </Base>
 
 <style>
-  .intro { font-size: 17px; max-width: 70ch; margin-bottom: 22px; }
-  .summary .cols { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 240px), 1fr)); gap: 12px 32px; }
-  .summary ol, .summary ul { padding-left: 20px; margin: 0; }
-  .summary li { margin-bottom: 6px; }
+  .summary h2, .faq h2 { font-size: 18px; margin-top: 8px; }
+  .summary h3 { font-size: 15px; margin: 14px 0 6px; }
+  .summary ol, .summary ul { padding-left: 20px; margin: 0; font-size: 15px; }
+  .summary li { margin-bottom: 4px; }
+  .faq { margin-top: 24px; }
+  .faq details { font-size: 15px; }
+  .faq details p { color: var(--mute); margin-top: 6px; }
+  .crumbs { margin-bottom: 4px; }
 </style>

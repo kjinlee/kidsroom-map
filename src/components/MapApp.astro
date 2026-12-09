@@ -1,0 +1,357 @@
+---
+// 지도 앱 화면 (호갱노노식 배치)
+// - 화면 전체가 지도, 위에 검색창·필터가 떠 있음
+// - 휴대폰: 아래에서 끌어올리는 목록 시트 (접힘 / 절반 / 전체)
+// - PC: 왼쪽 목록 패널 + 오른쪽 지도
+// 목록·소개·FAQ는 모두 서버에서 HTML 로 그려서 검색엔진이 그대로 읽습니다.
+import { link } from '../lib/paths';
+import { type Store, per30, toClient } from '../lib/data';
+import { SITE } from '../config';
+import SearchBox from './SearchBox.astro';
+import Item from './StoreItem.astro';
+
+interface Props { stores: Store[]; center: [number, number]; zoom: number; mapLabel: string }
+const { stores, center, zoom, mapLabel } = Astro.props;
+const pins = toClient(stores);
+const filters = [
+  ['24h', '24시간'],
+  ['party', '파티·대관'],
+  ['water', '워터룸'],
+  ['park', '무료 주차'],
+];
+const byPrice = (a: Store, b: Store) => (per30(a, 'weekday')?.[0] ?? 9e9) - (per30(b, 'weekday')?.[0] ?? 9e9);
+const geo = stores.filter((s) => s.lat != null).sort(byPrice);
+const nogeo = stores.filter((s) => s.lat == null).sort(byPrice);
+---
+<div class="mapp" data-app data-center={JSON.stringify(center)} data-zoom={zoom}>
+  <div class="map" data-map role="region" aria-label={mapLabel}></div>
+
+  <div class="otop">
+    <div class="topbar">
+      <a class="logo" href={link('/')} aria-label={`${SITE.name} 처음으로`}><i></i><span>{SITE.name}</span></a>
+      <div class="sb"><SearchBox compact /></div>
+    </div>
+    <div class="chips" role="toolbar" aria-label="요일과 조건">
+      <div class="mode" role="group" aria-label="요일">
+        <button type="button" data-mode="wd" aria-pressed="true">평일</button>
+        <button type="button" data-mode="we" aria-pressed="false">주말</button>
+      </div>
+      {filters.map(([k, l]) => <button class="chip" type="button" data-f={k} aria-pressed="false">{l}</button>)}
+    </div>
+  </div>
+
+  <aside class="panel" data-panel aria-label="매장 목록">
+    <div class="grab" data-grab>
+      <span class="handle" aria-hidden="true"></span>
+      <button type="button" class="peek" data-peek aria-label="목록 펼치기">
+        <span>지도 안 <b data-count>{stores.length}</b>곳</span>
+        <span class="pmin" data-pmin></span>
+      </button>
+    </div>
+    <div class="pbody" data-pbody>
+      <div class="sel" data-sel hidden></div>
+      <div class="intro"><slot name="intro" /></div>
+
+      <div class="lhead">
+        <h2>지도 안 매장 <b data-count2>{geo.length}</b>곳</h2>
+        <label class="sort"><span class="sr">정렬</span>
+          <select data-sort>
+            <option value="price">가격 낮은 순</option>
+            <option value="name">이름 순</option>
+          </select>
+        </label>
+      </div>
+      <ol class="list" data-list>
+        {geo.map((s) => <Item s={s} />)}
+      </ol>
+      <p class="empty" data-empty hidden>이 화면에는 조건에 맞는 매장이 없어요. 지도를 움직이거나 필터를 풀어 보세요.</p>
+
+      {nogeo.length > 0 && (
+        <>
+          <h3 class="nogeo-h">지도 위치를 확인 중인 매장</h3>
+          <ol class="list" data-list-nogeo>
+            {nogeo.map((s) => <Item s={s} />)}
+          </ol>
+        </>
+      )}
+
+      <div class="extra"><slot /></div>
+
+      <footer class="pfoot">
+        <p class="note">요금은 매장이 공개한 정보를 모아 30분 기준으로 맞춘 것이에요. 예약 전 매장 예약 화면에서 꼭 확인하세요.</p>
+        <nav>
+          <a href={link('/about/')}>사이트 소개</a>
+          <a href={link('/privacy/')}>개인정보처리방침</a>
+          <a href={link('/contact/')}>문의·정보 수정</a>
+        </nav>
+      </footer>
+    </div>
+  </aside>
+
+  <script type="application/json" data-pins set:html={JSON.stringify(pins)} />
+</div>
+
+<script>
+  import { createMap, type Mode, type Pin } from '../scripts/map';
+
+  type P = Pin & { short: string; dong: string; hours: string };
+
+  async function init(root: HTMLElement) {
+    const pins: P[] = JSON.parse(root.querySelector('[data-pins]')!.textContent || '[]');
+    const byId = new Map(pins.map((p) => [p.id, p]));
+    const geo = pins.filter((p) => p.lat != null && p.lng != null);
+    const panel = root.querySelector<HTMLElement>('[data-panel]')!;
+    const grab = root.querySelector<HTMLElement>('[data-grab]')!;
+    const pbody = root.querySelector<HTMLElement>('[data-pbody]')!;
+    const selEl = root.querySelector<HTMLElement>('[data-sel]')!;
+    const listEl = root.querySelector<HTMLOListElement>('[data-list]')!;
+    const nogeoEl = root.querySelector<HTMLOListElement>('[data-list-nogeo]');
+    const items = [...root.querySelectorAll<HTMLLIElement>('.item')];
+    const sortSel = root.querySelector<HTMLSelectElement>('[data-sort]')!;
+    const desk = window.matchMedia('(min-width: 900px)');
+    let mode: Mode = 'wd';
+    let selected: string | null = null;
+    const on = new Set<string>();
+
+    try {
+      const saved = JSON.parse(localStorage.getItem('krm-prefs') || '{}');
+      if (saved.mode === 'we') mode = 'we';
+      if (saved.sort) sortSel.value = saved.sort;
+    } catch {}
+    const save = () => { try { localStorage.setItem('krm-prefs', JSON.stringify({ mode, sort: sortSel.value })); } catch {} };
+
+    // ---------- 바텀시트 ----------
+    type Snap = 'peek' | 'half' | 'full';
+    let snap: Snap = 'peek';
+    let ty = 0;
+    const PEEK = () => grab.offsetHeight + 4;
+    const H = () => panel.clientHeight;
+    const yOf = (s: Snap) => (s === 'full' ? 0 : s === 'half' ? Math.round(H() * 0.5) : H() - PEEK());
+    const setY = (y: number, animate: boolean) => {
+      ty = y;
+      panel.style.transition = animate ? '' : 'none';
+      panel.style.transform = `translateY(${y}px)`;
+    };
+    const fitBody = () => {
+      pbody.style.height = desk.matches ? '' : `${Math.max(0, H() - ty - grab.offsetHeight)}px`;
+    };
+    const setSnap = (s: Snap, animate = true) => {
+      snap = s;
+      panel.dataset.snap = s;
+      root.dataset.snap = s;
+      if (desk.matches) { panel.style.transform = ''; pbody.style.height = ''; return; }
+      setY(yOf(s), animate);
+      fitBody();
+    };
+    const visibleSheet = () => (desk.matches ? 0 : Math.max(0, H() - ty));
+    const pad = (): [number, number, number, number] =>
+      desk.matches ? [80, 70, 50, 70] : [140, 56, Math.min(visibleSheet(), window.innerHeight * 0.55) + 24, 56];
+
+    let drag: { y0: number; t0: number; time: number; moved: boolean } | null = null;
+    grab.addEventListener('pointerdown', (e) => {
+      if (desk.matches) return;
+      drag = { y0: e.clientY, t0: ty, time: performance.now(), moved: false };
+      grab.setPointerCapture(e.pointerId);
+    });
+    grab.addEventListener('pointermove', (e) => {
+      if (!drag) return;
+      const dy = e.clientY - drag.y0;
+      if (Math.abs(dy) > 6) drag.moved = true;
+      if (drag.moved) setY(Math.min(H() - PEEK(), Math.max(0, drag.t0 + dy)), false);
+    });
+    const endDrag = (e: PointerEvent) => {
+      if (!drag) return;
+      const d = drag; drag = null;
+      if (!d.moved) { setSnap(snap === 'peek' ? 'half' : snap === 'half' ? 'full' : 'peek'); return; }
+      const v = (e.clientY - d.y0) / Math.max(1, performance.now() - d.time); // px/ms, +는 아래로
+      const order: Snap[] = ['full', 'half', 'peek'];
+      let best: Snap = order.reduce((a, b) => (Math.abs(yOf(b) - ty) < Math.abs(yOf(a) - ty) ? b : a));
+      if (Math.abs(v) > 0.5) {
+        const i = order.indexOf(snap);
+        best = v > 0 ? order[Math.min(2, i + 1)] : order[Math.max(0, i - 1)];
+      }
+      setSnap(best);
+    };
+    grab.addEventListener('pointerup', endDrag);
+    grab.addEventListener('pointercancel', endDrag);
+    panel.addEventListener('transitionend', fitBody);
+
+    // ---------- 지도 ----------
+    const map = await createMap(root.querySelector<HTMLElement>('[data-map]')!, JSON.parse(root.dataset.center!), Number(root.dataset.zoom));
+    setSnap('peek', false);
+
+    const passes = (id: string) => {
+      const li = items.find((l) => l.dataset.id === id);
+      return !!li && [...on].every((f) => (li.dataset.flags || '').split(' ').includes(f));
+    };
+
+    const won = (n: number) => n.toLocaleString('ko-KR') + '원';
+    const rng = (r: [number, number] | null) => (!r ? '요금 확인 필요' : r[0] === r[1] ? won(r[0]) : `${r[0].toLocaleString('ko-KR')}~${won(r[1])}`);
+
+    const renderSel = () => {
+      const p = selected ? byId.get(selected) : null;
+      selEl.hidden = !p;
+      if (!p) { selEl.replaceChildren(); return; }
+      const card = document.createElement('div');
+      card.className = 'card';
+      const close = document.createElement('button');
+      close.type = 'button'; close.className = 'x'; close.setAttribute('aria-label', '선택 해제'); close.textContent = '×';
+      close.addEventListener('click', () => select(null));
+      const h = document.createElement('a'); h.className = 'cname'; h.href = p.url; h.textContent = p.name;
+      const sub = document.createElement('p'); sub.className = 'csub'; sub.textContent = [p.dong, p.hours].filter(Boolean).join(' · ');
+      const pr = document.createElement('div'); pr.className = 'cprice';
+      for (const [k, label] of [['wd', '평일 30분'], ['we', '주말 30분']] as const) {
+        const box = document.createElement('div');
+        const s = document.createElement('small'); s.textContent = label;
+        const b = document.createElement('b'); b.className = k; b.textContent = rng(p[k]);
+        box.append(s, b); pr.append(box);
+      }
+      const go = document.createElement('a'); go.className = 'cgo'; go.href = p.url; go.textContent = '요금·예약 정보 자세히 보기 →';
+      card.append(close, h, sub, pr, go);
+      selEl.replaceChildren(card);
+    };
+
+    function select(id: string | null, pan = true) {
+      selected = id;
+      map.highlight(id);
+      items.forEach((li) => li.classList.toggle('on', li.dataset.id === id));
+      renderSel();
+      if (!id) return;
+      if (!desk.matches && snap === 'peek') setSnap('half');
+      pbody.scrollTo({ top: 0, behavior: 'smooth' });
+      const p = byId.get(id);
+      if (pan && p && p.lat != null) setTimeout(() => map.panTo(p.lat, p.lng, pad()), desk.matches ? 0 : 280);
+    }
+
+    const refresh = () => {
+      const key = sortSel.value;
+      const val = (li: HTMLLIElement) => Number(li.dataset[mode] || 9e9);
+      const cmp = (a: HTMLLIElement, b: HTMLLIElement) => key === 'name' ? a.dataset.name!.localeCompare(b.dataset.name!, 'ko') : val(a) - val(b);
+      let n = 0, min = Infinity;
+      for (const li of [...items].sort(cmp)) {
+        const id = li.dataset.id!;
+        const p = byId.get(id)!;
+        const hasGeo = p.lat != null;
+        let show = passes(id);
+        if (show && hasGeo) show = map.inView(p.lat, p.lng);
+        (hasGeo ? listEl : nogeoEl!)?.append(li);
+        li.hidden = !show;
+        if (show && hasGeo) { n++; const v = p[mode]?.[0]; if (v && v < min) min = v; }
+      }
+      root.querySelectorAll('[data-count],[data-count2]').forEach((el) => (el.textContent = String(n)));
+      root.querySelector('[data-pmin]')!.textContent = min < Infinity ? `${mode === 'wd' ? '평일' : '주말'} 30분 최저 ${won(min)}` : '';
+      root.querySelector<HTMLElement>('[data-empty]')!.hidden = n > 0;
+    };
+
+    const drawPins = () => {
+      map.setPins(geo.filter((p) => passes(p.id)), mode, (id) => select(id));
+      map.highlight(selected);
+    };
+
+    root.querySelectorAll<HTMLButtonElement>('[data-mode]').forEach((b) => {
+      b.setAttribute('aria-pressed', String(b.dataset.mode === mode));
+      b.addEventListener('click', () => {
+        mode = b.dataset.mode as Mode;
+        root.querySelectorAll('[data-mode]').forEach((x) => x.setAttribute('aria-pressed', String(x === b)));
+        save(); drawPins(); refresh();
+      });
+    });
+    root.querySelectorAll<HTMLButtonElement>('[data-f]').forEach((b) =>
+      b.addEventListener('click', () => {
+        const k = b.dataset.f!; on.has(k) ? on.delete(k) : on.add(k);
+        b.setAttribute('aria-pressed', String(on.has(k)));
+        drawPins(); refresh();
+      })
+    );
+    sortSel.addEventListener('change', () => { save(); refresh(); });
+    map.onMove(refresh);
+    items.forEach((li) => {
+      li.addEventListener('click', (e) => {
+        if ((e.target as HTMLElement).closest('a')) return;
+        select(li.dataset.id!);
+      });
+      li.addEventListener('mouseenter', () => { if (desk.matches) map.highlight(li.dataset.id!); });
+      li.addEventListener('mouseleave', () => { if (desk.matches) map.highlight(selected); });
+    });
+    window.addEventListener('resize', () => { setSnap(snap, false); map.resize(); });
+    desk.addEventListener('change', () => { setSnap('peek', false); map.resize(); });
+
+    drawPins();
+    map.fit(geo, pad());
+    refresh();
+  }
+
+  document.querySelectorAll<HTMLElement>('[data-app]').forEach((root) => { init(root); });
+</script>
+
+<style>
+  .mapp { position: fixed; inset: 0; overflow: hidden; background: var(--panel); }
+  .map { position: absolute; inset: 0; z-index: 0; }
+
+  /* 위에 떠 있는 검색창·필터 */
+  .otop { position: absolute; top: 0; left: 0; right: 0; z-index: 1003; padding: max(10px, env(safe-area-inset-top)) 12px 0; pointer-events: none; }
+  .otop > * { pointer-events: auto; }
+  .topbar { display: flex; align-items: center; gap: 8px; background: var(--bg); border-radius: 16px; padding: 6px 6px 6px 12px; box-shadow: 0 2px 12px rgba(20,20,30,.16); }
+  .logo { display: flex; align-items: center; gap: 8px; text-decoration: none; font-weight: 800; letter-spacing: -0.02em; flex: none; min-height: 44px; }
+  .logo i { width: 12px; height: 12px; border-radius: 50%; background: var(--coral); box-shadow: 7px 0 0 var(--sun); margin-right: 7px; }
+  .logo span { display: none; }
+  .sb { flex: 1; }
+  .sb :global(.sbox) { border: 0; padding-left: 8px; background: var(--panel); }
+  .chips { display: flex; gap: 6px; overflow-x: auto; padding: 8px 0 8px; scrollbar-width: none; width: max-content; max-width: 100%; }
+  .chips::-webkit-scrollbar { display: none; }
+  .mode { display: flex; flex: none; background: var(--bg); border-radius: 999px; padding: 3px; box-shadow: 0 2px 8px rgba(20,20,30,.16); }
+  .mode button { border: 0; background: transparent; font: inherit; font-size: 14px; font-weight: 700; min-height: 38px; padding: 0 14px; border-radius: 999px; color: var(--mute); cursor: pointer; }
+  .mode button[data-mode="wd"][aria-pressed="true"] { background: var(--mint); color: #fff; }
+  .mode button[data-mode="we"][aria-pressed="true"] { background: var(--coral); color: #fff; }
+  .chip { flex: none; border: 0; background: var(--bg); font: inherit; font-size: 14px; font-weight: 600; min-height: 44px; padding: 0 14px; border-radius: 999px; cursor: pointer; box-shadow: 0 2px 8px rgba(20,20,30,.16); color: var(--ink); }
+  .chip[aria-pressed="true"] { background: var(--ink); color: #fff; }
+  .chips { transition: opacity .2s; }
+  .mapp[data-snap="full"] .chips { opacity: 0; pointer-events: none; }
+
+  /* 목록 패널: 휴대폰은 바텀시트 */
+  .panel { position: absolute; left: 0; right: 0; bottom: 0; top: calc(80px + env(safe-area-inset-top)); z-index: 1002; background: var(--bg); border-radius: 20px 20px 0 0; box-shadow: 0 -4px 20px rgba(20,20,30,.18); transition: transform .28s cubic-bezier(.2,.8,.2,1); display: flex; flex-direction: column; will-change: transform; }
+  .grab { flex: none; padding: 8px 16px 6px; touch-action: none; cursor: grab; user-select: none; }
+  .handle { display: block; width: 40px; height: 5px; border-radius: 3px; background: #d5d8e0; margin: 0 auto 8px; }
+  .peek { all: unset; display: flex; justify-content: space-between; align-items: baseline; gap: 12px; width: 100%; min-height: 44px; font-size: 16px; cursor: pointer; }
+  .peek b { font-size: 20px; }
+  .pmin { font-size: 14px; color: var(--mute); }
+  .pbody { overflow-y: auto; overscroll-behavior: contain; padding: 0 16px 24px; -webkit-overflow-scrolling: touch; }
+
+  .sel { margin-bottom: 12px; }
+  .sel :global(.card) { position: relative; border: 2px solid var(--ink); border-radius: 16px; padding: 14px 16px; }
+  .sel :global(.x) { position: absolute; top: 4px; right: 4px; width: 44px; height: 44px; border: 0; background: none; font-size: 26px; line-height: 1; cursor: pointer; color: var(--mute); }
+  .sel :global(.cname) { font-weight: 800; font-size: 18px; text-decoration: none; padding-right: 40px; display: block; }
+  .sel :global(.csub) { font-size: 13px; color: var(--mute); margin: 2px 0 10px; }
+  .sel :global(.cprice) { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+  .sel :global(.cprice div) { background: var(--panel); border-radius: 12px; padding: 8px 12px; }
+  .sel :global(.cprice small) { display: block; font-size: 12px; color: var(--mute); }
+  .sel :global(.cprice b) { font-size: 17px; white-space: nowrap; }
+  .sel :global(.cprice .wd) { color: var(--mint); } .sel :global(.cprice .we) { color: var(--coral); }
+  .sel :global(.cgo) { display: flex; align-items: center; justify-content: center; min-height: 44px; margin-top: 10px; border-radius: 12px; background: var(--ink); color: #fff; text-decoration: none; font-weight: 700; font-size: 15px; }
+
+  .intro :global(h1) { font-size: 20px; margin: 4px 0 6px; }
+  .intro :global(p) { font-size: 14px; color: var(--mute); }
+  .lhead { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-top: 8px; }
+  .lhead h2 { font-size: 16px; margin: 0; }
+  .sort select { font: inherit; font-size: 16px; min-height: 40px; padding: 4px 8px; border-radius: 10px; border: 1px solid var(--line); background: var(--bg); color: var(--ink); }
+  .list { list-style: none; margin: 0; padding: 0; }
+  .empty { color: var(--mute); font-size: 14px; padding: 16px 0; }
+  .nogeo-h { font-size: 14px; color: var(--mute); margin: 20px 0 4px; }
+  .extra { margin-top: 24px; }
+  .pfoot { border-top: 1px solid var(--line); margin-top: 24px; padding-top: 14px; }
+  .pfoot nav { display: flex; flex-wrap: wrap; gap: 4px 16px; font-size: 13px; }
+  .pfoot nav a { min-height: 36px; display: inline-flex; align-items: center; }
+  .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+
+  /* PC: 왼쪽 패널 + 오른쪽 지도 */
+  @media (min-width: 900px) {
+    .map { left: 400px; }
+    .otop { right: auto; width: 400px; padding: 12px 12px 0; }
+    .topbar { box-shadow: none; border: 1px solid var(--line); }
+    .logo span { display: inline; }
+    .chips, .mapp[data-snap="full"] .chips { position: fixed; top: 12px; left: 416px; padding: 0; max-width: calc(100vw - 432px); opacity: 1; pointer-events: auto; }
+    .panel { top: 0; right: auto; width: 400px; border-radius: 0; transform: none !important; box-shadow: 2px 0 12px rgba(20,20,30,.08); padding-top: 76px; }
+    .grab { display: none; }
+    .pbody { flex: 1; height: auto !important; }
+  }
+</style>

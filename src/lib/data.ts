@@ -5,7 +5,7 @@ import storesJson from '../data/stores.json';
 export type Range = [number, number];
 export interface Price { unitMinutes: number; weekday: Range; weekend: Range }
 export interface Store {
-  slug: string; area: string; name: string; dong: string; address: string;
+  slug: string; area: string; name: string; short: string; dong: string; address: string;
   lat: number | null; lng: number | null; price: Price | null;
   hours: string; open24: boolean; booking: string; partyOk: boolean;
   parkingFree: boolean; water: boolean; features: string[]; phone?: string;
@@ -59,15 +59,18 @@ export function areaStats(list: Store[]) {
 export const ym = (d: string) => (d ? `${d.slice(0, 4)}년 ${Number(d.slice(5, 7))}월` : '');
 
 /** 지도·목록 스크립트로 넘길 가벼운 데이터 */
-export const toClient = (list: Store[], areaSlug: string) =>
+export const toClient = (list: Store[]) =>
   list.map((s) => ({
     id: s.slug,
     name: s.name,
+    short: s.short,
+    dong: s.dong,
+    hours: s.hours,
     lat: s.lat,
     lng: s.lng,
     wd: per30(s, 'weekday'),
     we: per30(s, 'weekend'),
-    url: link(`/${areaSlug}/${s.slug}/`),
+    url: link(`/${s.area}/${s.slug}/`),
   }));
 
 /** 받침에 따라 조사 고르기: josa('꾸러기점','이','가') → '꾸러기점이' */

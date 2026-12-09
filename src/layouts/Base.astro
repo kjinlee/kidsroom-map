@@ -11,10 +11,13 @@ interface Props {
   jsonld?: object[];
   noindex?: boolean;
   showSearch?: boolean;
+  /** 지도 앱 화면: 머리글·바닥글 없이 화면 전체를 지도로 씀 */
+  app?: boolean;
 }
-const { title, description, jsonld = [], noindex = false, showSearch = true } = Astro.props;
+const { title, description, jsonld = [], noindex = false, showSearch = true, app = false } = Astro.props;
 const canonical = new URL(Astro.url.pathname, Astro.site).href;
-const fullTitle = Astro.url.pathname === '/' ? `${SITE.name} | ${SITE.tagline}` : `${title} | ${SITE.name}`;
+const isHome = Astro.url.pathname === link('/');
+const fullTitle = isHome ? `${SITE.name} | ${SITE.tagline}` : `${title} | ${SITE.name}`;
 const adClient = import.meta.env.PUBLIC_ADSENSE_CLIENT;
 const gVerify = import.meta.env.PUBLIC_GOOGLE_VERIFICATION;
 const nVerify = import.meta.env.PUBLIC_NAVER_VERIFICATION;
@@ -23,7 +26,8 @@ const nVerify = import.meta.env.PUBLIC_NAVER_VERIFICATION;
 <html lang="ko">
 <head>
   <meta charset="utf-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta name="viewport" content={app ? 'width=device-width, initial-scale=1, viewport-fit=cover' : 'width=device-width, initial-scale=1'} />
+  <meta name="theme-color" content="#ffffff" />
   <title>{fullTitle}</title>
   <meta name="description" content={description} />
   <link rel="canonical" href={canonical} />
@@ -45,7 +49,8 @@ const nVerify = import.meta.env.PUBLIC_NAVER_VERIFICATION;
   {jsonld.map((j) => <script type="application/ld+json" set:html={JSON.stringify(j)} />)}
   <slot name="head" />
 </head>
-<body>
+<body class:list={{ app }}>
+  {app ? <slot /> : <>
   <header class="top">
     <div class="wrap bar">
       <a class="logo" href={link('/')}>{SITE.name}</a>
@@ -64,6 +69,7 @@ const nVerify = import.meta.env.PUBLIC_NAVER_VERIFICATION;
       </nav>
     </div>
   </footer>
+  </>}
 </body>
 </html>
 <style>

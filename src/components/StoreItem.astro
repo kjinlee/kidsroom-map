@@ -1,0 +1,39 @@
+---
+import { link } from '../lib/paths';
+import { type Store, per30, fmtRange } from '../lib/data';
+interface Props { s: Store }
+const { s } = Astro.props;
+const wd = per30(s, 'weekday');
+const we = per30(s, 'weekend');
+const flags = [s.open24 && '24h', s.partyOk && 'party', s.water && 'water', s.parkingFree && 'park'].filter(Boolean).join(' ');
+---
+<li class="item" data-id={s.slug} data-flags={flags} data-wd={wd?.[0] ?? ''} data-we={we?.[0] ?? ''} data-name={s.name}>
+  <div class="row1">
+    <a class="iname" href={link(`/${s.area}/${s.slug}/`)}>{s.name}</a>
+  </div>
+  <span class="idong">{s.dong}{s.hours && ` · ${s.hours}`}</span>
+  <div class="iprice">
+    {wd ? <>
+      <span><small>평일</small> <span class="price wd">{fmtRange(wd)}</span></span>
+      <span><small>주말</small> <span class="price we">{fmtRange(we)}</span></span>
+    </> : <span class="muted">요금 확인 필요</span>}
+  </div>
+  <div class="itags">
+    {s.open24 && <span class="tag">24시간</span>}
+    {s.partyOk && <span class="tag">파티·대관</span>}
+    {s.water && <span class="tag">워터룸</span>}
+    {s.parkingFree && <span class="tag">무료 주차</span>}
+    {s.price?.unitMinutes === 60 && <span class="tag">1시간 단위(30분 환산)</span>}
+  </div>
+</li>
+<style>
+  .item { padding: 14px 10px; margin: 0 -10px; border-top: 1px solid var(--line); border-radius: 12px; cursor: pointer; transition: background .15s; }
+  .item:first-child { border-top: 0; }
+  .item.on { background: var(--band); }
+  .iname { font-weight: 700; font-size: 16px; text-decoration: none; }
+  .iname:hover { text-decoration: underline; }
+  .idong { display: block; font-size: 13px; color: var(--mute); }
+  .iprice { display: flex; flex-wrap: wrap; gap: 2px 16px; margin: 6px 0 4px; font-size: 15px; }
+  .iprice small { color: var(--mute); }
+  .itags .tag { font-size: 12px; }
+</style>

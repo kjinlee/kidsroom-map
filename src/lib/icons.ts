@@ -27,6 +27,12 @@ export const ICON = {
   plus: s(16, '<path d="M8 3v10M3 8h10" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/>'),
   palette: s(18, '<path d="M9 2a7 7 0 1 0 0 14c1 0 1.5-.6 1.5-1.4 0-.9-.7-1.2-.7-2s.6-1.4 1.6-1.4H13a3 3 0 0 0 3-3C16 4.9 12.9 2 9 2z" stroke="currentColor" stroke-width="1.5" fill="none"/><circle cx="5.5" cy="8" r="1.1" fill="currentColor"/><circle cx="8" cy="5.2" r="1.1" fill="currentColor"/><circle cx="11.5" cy="5.8" r="1.1" fill="currentColor"/>'),
   phone: s(16, '<path d="M4 2h2.5l1 3-1.6 1.1a8 8 0 0 0 4 4L11 8.5l3 1V12a2 2 0 0 1-2 2A10 10 0 0 1 2 4a2 2 0 0 1 2-2z" stroke="currentColor" stroke-width="1.4" fill="none" stroke-linejoin="round"/>'),
+  cal: s(18, '<rect x="2.5" y="3.5" width="13" height="12" rx="2" stroke="currentColor" stroke-width="1.5" fill="none"/><path d="M2.5 7.5h13M6 2v3M12 2v3" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/>'),
+  car: s(18, '<path d="M3 12.5h12V9l-1.8-4H4.8L3 9z M3 12.5V14M15 12.5V14" stroke="currentColor" stroke-width="1.5" fill="none" stroke-linejoin="round" stroke-linecap="round"/><circle cx="6" cy="10" r=".9" fill="currentColor"/><circle cx="12" cy="10" r=".9" fill="currentColor"/>'),
+  star: s(18, '<path d="M9 2.5l2 4.2 4.5.6-3.3 3.1.9 4.5L9 12.7l-4.1 2.2.9-4.5-3.3-3.1 4.5-.6z" stroke="currentColor" stroke-width="1.5" fill="none" stroke-linejoin="round"/>'),
+  route: s(18, '<path d="M9 16s5.5-4.8 5.5-8.9A5.5 5.5 0 0 0 3.5 7.1C3.5 11.2 9 16 9 16z" stroke="currentColor" stroke-width="1.5" fill="none"/><circle cx="9" cy="7.2" r="2" stroke="currentColor" stroke-width="1.5" fill="none"/>'),
+  phoneL: s(18, '<path d="M4.6 2.5h2.6l1.2 3.4-1.8 1.2a9 9 0 0 0 4.3 4.3l1.2-1.8 3.4 1.2v2.6c0 .9-.7 1.6-1.6 1.6A12.5 12.5 0 0 1 3 4.1c0-.9.7-1.6 1.6-1.6z" stroke="currentColor" stroke-width="1.5" fill="none" stroke-linejoin="round"/>'),
+  info: s(18, '<circle cx="9" cy="9" r="6.5" stroke="currentColor" stroke-width="1.5" fill="none"/><path d="M9 8.2v4M9 5.8v.1" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/>'),
 };
 
 /** 로고: 놀이 블록 (블록 색은 테마, 원은 오렌지 고정) */

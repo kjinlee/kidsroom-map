@@ -1,64 +1,52 @@
 ---
-// 목록 한 줄 (시안 3C): 순위 · 브랜드+지점 · 아이콘 정보 · 오른쪽 가격
-// 순위·최저·요일 가격은 브라우저 스크립트가 정렬과 필터에 맞춰 다시 채웁니다.
-// 서버에서 그린 기본값(평일 가격순)은 검색엔진과 스크립트가 꺼진 환경을 위한 것.
+// 목록 한 줄 (시안 v6): 매장명+지점 / 위치 | 영업 | 시설 / 평일 가격 + 최저 + 주말 가격 / (사진이 있으면) 오른쪽 썸네일
+// 요일·최저·정렬은 브라우저 스크립트가 다시 채웁니다. 서버 기본값(평일)은 검색엔진과 스크립트가 꺼진 환경용.
 import { link } from '../lib/paths';
-import { ICON } from '../lib/icons';
-import { type Store, per30, place, num } from '../lib/data';
-interface Props { s: Store; rank?: number | null; low?: boolean }
-const { s, rank = null, low = false } = Astro.props;
+import { type Store, per30, num, metaOf } from '../lib/data';
+interface Props { s: Store; low?: boolean }
+const { s, low = false } = Astro.props;
 const wd = per30(s, 'weekday');
 const we = per30(s, 'weekend');
 const flags = [s.open24 && 'open24', s.partyOk && 'party', s.parkingFree && 'park', s.water && 'water'].filter(Boolean).join(' ');
 const tilde = (r: [number, number] | null) => (r && r[0] !== r[1] ? '~' : '');
+const meta = metaOf(s);
+const photo = s.photos?.[0];
 ---
-<li class:list={['item', { low }]} data-id={s.slug} data-flags={flags} data-wd={wd?.[0] ?? ''} data-we={we?.[0] ?? ''} data-wdt={tilde(wd)} data-wet={tilde(we)} data-name={s.brand} data-geo={s.lat != null ? '1' : ''}>
+<li class="item" data-id={s.slug} data-flags={flags} data-wd={wd?.[0] ?? ''} data-we={we?.[0] ?? ''} data-wdt={tilde(wd)} data-wet={tilde(we)} data-name={s.brand} data-geo={s.lat != null ? '1' : ''}>
   <a href={link(`/${s.area}/${s.slug}/`)}>
-    <span class="rk num" aria-hidden="true">{rank ?? '–'}</span>
-    <span class="mid">
+    <span class="body">
       <span class="nm"><strong>{s.brand}</strong><span>{s.branch}</span></span>
-      <span class="facts">
-        <span><Fragment set:html={s.lat == null ? ICON.pinOff : ICON.pin} />{place(s)}</span>
-        {s.hoursShort && <span><Fragment set:html={ICON.clock} />{s.hoursShort}</span>}
-        {s.parkingFree && <span><Fragment set:html={ICON.park} />무료</span>}
-        {s.partyOk && <span><Fragment set:html={ICON.party} />대관</span>}
-        {s.water && <span><Fragment set:html={ICON.drop} />워터룸</span>}
-      </span>
-    </span>
-    <span class="pr">
+      <span class="meta">{meta.map((t, i) => <>{i > 0 && <i aria-hidden="true">|</i>}{t}</>)}</span>
       {wd ? (
-        <>
-          <span class="p1"><span class="low" hidden={!low}>최저</span><b class="num" data-p1>{num(wd[0])}<small>원</small>{tilde(wd)}</b></span>
-          <span class="p2 num" data-p2>주말 {num(we![0])}원{tilde(we)}</span>
-        </>
+        <span class="pr num">
+          <span class="pl" data-pl>평일 30분</span>
+          <b data-p1>{num(wd[0])}원{tilde(wd)}</b>
+          <span class="low" hidden={!low}>최저</span>
+          <span class="p2" data-p2>주말 {num(we![0])}원{tilde(we)}</span>
+        </span>
       ) : (
-        <>
-          <span class="p1 unk">미확인</span>
-          <span class="p2">매장 문의</span>
-        </>
+        <span class="pr unk">요금 정보 없음</span>
       )}
     </span>
+    {photo && <img class="th" src={photo.src} alt={photo.alt} width="72" height="72" loading="lazy" decoding="async" />}
   </a>
 </li>
 
 <style>
-  .item { position: relative; }
-  .item > a { display: flex; align-items: center; gap: 8px; min-height: 74px; padding: 12px 16px 12px 10px; text-decoration: none; color: var(--ink); }
-  .item::after { content: ""; position: absolute; left: 40px; right: 0; bottom: 0; height: 1px; background: var(--line-2); }
-  .item.low { background: var(--low-row); }
-  .item.sel { background: var(--neutral); box-shadow: inset 3px 0 0 var(--ink); }
-  .item.low.sel { background: var(--low-row); }
-  .rk { width: 22px; flex: none; text-align: center; font-size: 15px; font-weight: 800; line-height: 22px; color: var(--faint); align-self: flex-start; margin-top: 1px; }
-  .item.low .rk { color: var(--ink); }
-  .mid { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 4px; }
-  .nm { display: flex; align-items: baseline; gap: 5px; white-space: nowrap; overflow: hidden; }
-  .nm strong { font-size: 16px; font-weight: 800; line-height: 22px; flex: none; }
-  .nm span { font-size: 13px; color: var(--sub); overflow: hidden; text-overflow: ellipsis; }
-  .pr { flex: none; min-width: 92px; text-align: right; display: flex; flex-direction: column; align-items: flex-end; }
-  .p1 { display: flex; align-items: center; gap: 6px; }
-  .p1 b { font-size: 21px; font-weight: 800; line-height: 26px; letter-spacing: -0.02em; color: var(--price); }
-  .p1 b small { font-size: 14px; font-weight: 700; }
-  .p1.unk { font-size: 14px; font-weight: 700; color: var(--sub); line-height: 26px; }
-  .p2 { font-size: 12px; color: var(--sub); line-height: 17px; }
+  .item { border-bottom: 1px solid var(--line-2); }
+  .item > a { display: flex; align-items: center; gap: 12px; padding: 16px 20px; text-decoration: none; color: var(--ink); }
+  .item.sel { background: var(--surface); }
+  .body { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+  .nm { display: flex; align-items: baseline; gap: 6px; white-space: nowrap; overflow: hidden; }
+  .nm strong { font-size: 17px; font-weight: 700; line-height: 24px; overflow: hidden; text-overflow: ellipsis; }
+  .nm span { font-size: 14px; color: var(--faint); flex: none; }
+  .meta { margin-top: 3px; }
+  .pr { display: flex; align-items: baseline; gap: 6px; margin-top: 6px; white-space: nowrap; }
+  .pl { font-size: 13px; color: var(--sub); }
+  .pr b { font-size: 16px; font-weight: 700; line-height: 22px; }
+  .pr .low { align-self: center; }
+  .p2 { font-size: 13px; color: var(--faint); margin-left: 4px; }
+  .pr.unk { font-size: 14px; color: var(--faint); }
+  .th { flex: none; width: 72px; height: 72px; border-radius: var(--radius); object-fit: cover; background: var(--neutral); }
   .item > a:hover .nm strong { text-decoration: underline; }
 </style>

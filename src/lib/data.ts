@@ -16,7 +16,10 @@ export interface Store {
   /** 최소 이용시간·예약 단위 (확인된 경우만). 예: "1시간부터 30분 단위" */
   minUse: string | null;
   sources: { label: string; url: string }[]; checkedAt: string;
+  /** 매장이 보내 준(사용 허락을 받은) 사진만. 없으면 비워 두면 썸네일 자리가 생기지 않아요. */
+  photos?: Photo[];
 }
+export interface Photo { src: string; alt: string; credit?: string }
 export interface Area { slug: string; name: string; region: string; center: [number, number]; zoom: number; aliases: string[] }
 
 export const areas = areasJson as Area[];
@@ -43,7 +46,13 @@ export const fmtRange = (r: Range | null) =>
 export const short = (n: number) => (n / 10000).toFixed(n % 1000 === 0 ? 1 : 2) + '만';
 
 /** 지도·목록에서 쓰는 짧은 위치 이름 */
-export const place = (s: Store) => (s.lat == null ? '위치 확인 중' : s.dong.split(' · ')[0]);
+export const place = (s: Store) => (s.lat == null ? '위치 미확인' : s.dong.split(' · ')[0]);
+/** 목록 한 줄 정보: 위치 | 영업 | 시설(최대 2개) */
+export function metaOf(s: Store) {
+  const hours = s.open24 ? '24시간 영업' : s.hoursShort;
+  const fac = [s.partyOk && '단독 대관', s.parkingFree && '무료 주차', s.water && '워터룸'].filter(Boolean) as string[];
+  return [place(s), hours, ...fac.slice(0, 2)].filter(Boolean) as string[];
+}
 
 export function areaStats(list: Store[]) {
   const priced = list.filter((s) => s.price);
@@ -97,6 +106,8 @@ export const toClient = (list: Store[]) =>
     booking: s.bookingUrl,
     phone: s.phone ?? null,
     url: link(`/${s.area}/${s.slug}/`),
+    meta: metaOf(s),
+    photo: s.photos?.[0]?.src ?? null,
   }));
 export type ClientStore = ReturnType<typeof toClient>[number];
 

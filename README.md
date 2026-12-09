@@ -104,10 +104,14 @@ Vercel, Netlify도 같은 설정으로 됩니다.
 
 **카카오맵**: [카카오 개발자](https://developers.kakao.com)에서 JavaScript 키를 받아 `PUBLIC_KAKAO_MAP_KEY` 로 넣으세요 (플랫폼 → Web 에 도메인 등록 필요).
 
-## 색 테마 (임시)
+## 색 테마 (2종)
 
-확정 전까지 4가지 색을 바꿔 볼 수 있어요: 지도 오른쪽 아래 팔레트 버튼, 페이지 맨 아래 "색 테마", 또는 주소 뒤에 `?theme=blue` / `berry` / `wood`.
-확정하면 `src/styles/global.css` 맨 위 설명대로 고른 테마 값만 `:root` 에 남기고, `ThemePicker.astro` 와 그 사용처를 지우면 됩니다.
+기본은 검정, 파랑 테마는 지도 오른쪽 아래 팔레트 버튼, 페이지 맨 아래 "색 테마", 또는 주소 뒤 `?theme=blue` 로 바꿀 수 있어요. '최저' 표시는 두 테마 모두 빨강이에요.
+하나로 확정하면 `src/styles/global.css` 맨 위 설명대로 정리하면 됩니다.
+
+## 매장 사진
+
+`src/data/stores.json` 의 매장에 `"photos": [{ "src": "...", "alt": "...", "credit": "..." }]` 를 넣으면 목록 썸네일과 상세 사진 줄이 생겨요. 매장에서 사용 허락을 받은 사진만 넣으세요.
 
 ## 파일 위치
 

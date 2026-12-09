@@ -1,43 +1,47 @@
 /* ================================================================
-   디자인 토큰
-   기본 테마 = A · 잉크 + 머스터드 (화면은 흑백, 노랑은 '최저'에만)
-   ----------------------------------------------------------------
-   [임시] 테마 비교 기능: data-theme = blue | berry | wood
-   테마를 확정하면 확정한 값을 :root 에 옮기고 아래 [data-theme] 블록과
-   src/components/ThemePicker.astro, Base.astro 의 테마 스크립트를 지우면 됩니다.
+   디자인 토큰 (시안 v6)
+   요즘 서비스 공통 톤: 거의 무채색 회색 단계 + 강조색 하나, 그림자 대신 면 색
+   테마 2종 (비교용): 기본 = 검정, data-theme="blue" = 선명한 파랑
+   최저 표시는 두 테마 모두 빨강
+   하나로 확정하면 그 값만 :root 에 남기고 [data-theme] 블록,
+   src/components/ThemePicker.astro, Base.astro 의 테마 스크립트를 지우세요.
    ================================================================ */
 :root {
-  --ink: #191A20;
-  --ink-2: #34373F;
-  --ink-3: #4A4F5A;
-  --sub: #626773;
-  --faint: #8E939C;
-  --line: #E5E7EB;
-  --line-2: #EEF0F3;
-  --neutral: #F5F6F8;
+  --ink: #191F28;      /* 본문 · 제목 */
+  --ink-2: #333D4B;
+  --ink-3: #4E5968;    /* 보조 본문 */
+  --sub: #6B7684;      /* 부가 정보 */
+  --faint: #8B95A1;    /* 비활성 · 덜 중요한 정보 */
+  --line-3: #D1D6DB;   /* 구분 기호 · 진한 테두리 */
+  --line: #E5E8EB;     /* 선 */
+  --line-2: #F2F4F6;   /* 목록 구분선 */
+  --neutral: #F2F4F6;  /* 구역 띠 · 버튼 면 */
+  --surface: #F9FAFB;  /* 카드 면 */
   --bg: #FFFFFF;
   --map-bg: #F3F4F1;
 
   /* 테마가 바꾸는 값 */
-  --primary: #191A20;      /* 선택 마커, 활성 토글, 주요 버튼 */
+  --primary: #191F28;      /* 선택 마커 · 주요 버튼 */
   --on-primary: #FFFFFF;
-  --low: #F5B82E;          /* 최저 배지 바탕 */
-  --low-ink: #191A20;      /* 최저 배지 글자 */
-  --low-row: #FFF4D6;      /* 목록 최저 행 바탕 */
-  --price: #191A20;        /* 선택 요일 가격 글자 */
-  --logo-block: #191A20;
+  --primary-weak: #F2F4F6;
+
+  /* 최저 (두 테마 공통) */
+  --low: #E5322D;
+  --low-bg: #FDECEC;
+  --low-ink: #D42A25;
+
+  --logo-block: #191F28;
   --logo-accent: #FF633D;  /* 로고 전용 */
 
   --radius-s: 6px;
   --radius: 8px;
   --radius-l: 12px;
-  --shadow-float: 0 2px 8px rgba(25, 26, 32, 0.14);
-  --shadow-card: 0 4px 16px rgba(25, 26, 32, 0.14);
+  --radius-sheet: 16px;
+  --shadow-float: 0 2px 8px rgba(0, 0, 0, 0.12);
+  --shadow-sheet: 0 -2px 10px rgba(0, 0, 0, 0.08);
   --max: 1180px;
 }
-[data-theme="blue"] { --primary: #2935D9; --low: #E5E9FF; --low-ink: #2935D9; --low-row: #F0F2FF; --price: #2935D9; --logo-block: #2935D9; }
-[data-theme="berry"] { --primary: #B4306A; --low: #FBE7F0; --low-ink: #9A2459; --low-row: #FDF2F7; --price: #B4306A; --logo-block: #B4306A; }
-[data-theme="wood"] { --primary: #6E4527; --low: #F6E2B8; --low-ink: #5A3820; --low-row: #FBF3E4; --price: #6E4527; --logo-block: #6E4527; }
+[data-theme="blue"] { --primary: #2B6FF3; --primary-weak: #EAF1FF; }
 
 * { box-sizing: border-box; min-width: 0; }
 html { scroll-padding-top: 72px; -webkit-text-size-adjust: 100%; }
@@ -64,31 +68,31 @@ button { font: inherit; color: inherit; }
 /* 버튼 */
 .btn {
   display: inline-flex; align-items: center; justify-content: center; gap: 6px;
-  min-height: 44px; padding: 0 16px; border-radius: var(--radius); border: 1px solid #D5D8DE;
-  background: var(--bg); color: var(--ink); font-size: 15px; font-weight: 700; cursor: pointer; text-decoration: none;
+  min-height: 44px; padding: 0 16px; border-radius: var(--radius); border: 0;
+  background: var(--neutral); color: var(--ink-2); font-size: 15px; font-weight: 600; cursor: pointer; text-decoration: none;
 }
 .btn-primary { background: var(--primary); border-color: var(--primary); color: var(--on-primary); }
 .btn-dark { background: var(--ink); border-color: var(--ink); color: #fff; }
 .btn[disabled], .btn[aria-disabled="true"] { background: var(--neutral); border-color: var(--neutral); color: var(--sub); cursor: default; }
-:focus-visible { outline: 3px solid var(--low); outline-offset: 2px; }
+:focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; }
 
 /* 최저 배지 */
-span.low { display: inline-block; background: var(--low); color: var(--low-ink); font-size: 11px; font-weight: 800; line-height: 18px; padding: 0 5px; border-radius: 4px; white-space: nowrap; }
+span.low { display: inline-block; background: var(--low-bg); color: var(--low-ink); font-size: 12px; font-weight: 700; line-height: 18px; padding: 0 5px; border-radius: 4px; white-space: nowrap; }
 span.low[hidden] { display: none; }
 
 /* 칩 */
 .chip {
-  flex: none; display: inline-flex; align-items: center; gap: 5px; height: 36px; padding: 0 11px;
-  border-radius: var(--radius); border: 1px solid var(--line); background: var(--bg); color: var(--ink);
+  flex: none; display: inline-flex; align-items: center; gap: 4px; height: 32px; padding: 0 12px;
+  border-radius: 16px; border: 1px solid var(--line); background: var(--bg); color: var(--ink-2);
   font-size: 14px; font-weight: 500; cursor: pointer; white-space: nowrap;
 }
-.chip[aria-pressed="true"], .chip.on { background: var(--ink); border-color: var(--ink); color: #fff; font-weight: 700; }
+.chip[aria-pressed="true"], .chip.on { background: var(--ink); border-color: var(--ink); color: #fff; font-weight: 600; }
 .chip .cnt { background: #fff; color: var(--ink); border-radius: 9px; font-size: 11px; font-weight: 800; line-height: 18px; padding: 0 6px; }
 
 /* 평일/주말 토글 */
-.seg { flex: none; display: inline-flex; background: var(--bg); border: 1px solid var(--line); border-radius: var(--radius); padding: 2px; }
+.seg { flex: none; display: inline-flex; background: var(--neutral); border-radius: var(--radius); padding: 3px; }
 .seg button { border: 0; background: none; height: 32px; padding: 0 12px; border-radius: var(--radius-s); font-size: 14px; font-weight: 500; cursor: pointer; color: var(--ink); }
-.seg button[aria-pressed="true"] { background: var(--primary); color: var(--on-primary); font-weight: 700; }
+.seg button[aria-pressed="true"] { background: var(--bg); color: var(--ink); font-weight: 700; box-shadow: 0 1px 2px rgba(0,0,0,.08); }
 
 /* 작은 정보 아이콘 줄 */
 .facts { display: flex; align-items: center; gap: 9px; font-size: 12px; line-height: 17px; color: var(--ink-3); white-space: nowrap; overflow: hidden; }
@@ -96,10 +100,14 @@ span.low[hidden] { display: none; }
 .facts svg, .facts .pk { flex: none; }
 .pk { width: 13px; height: 13px; border-radius: 3px; border: 1.4px solid var(--sub); font-size: 9px; font-weight: 800; line-height: 10px; color: var(--sub); display: inline-grid; place-items: center; }
 
+/* 목록·카드 한 줄 정보: 위치 | 영업 | 시설 */
+.meta { display: flex; align-items: center; font-size: 13px; line-height: 19px; color: var(--sub); white-space: nowrap; overflow: hidden; }
+.meta i { font-style: normal; color: var(--line-3); margin: 0 6px; }
+
 /* 광고 */
-.ad { padding: 12px 16px; border-bottom: 1px solid var(--line); }
-.ad-label { font-size: 11px; font-weight: 700; color: var(--sub); line-height: 16px; margin-bottom: 4px; }
-.ad-box { min-height: 90px; border: 1px solid var(--line); background: #FAFAFB; border-radius: var(--radius-s); }
+.ad { padding: 16px 20px; }
+.ad-label { font-size: 11px; font-weight: 600; color: var(--faint); line-height: 16px; margin-bottom: 4px; }
+.ad-box { min-height: 90px; background: var(--surface); border-radius: var(--radius); }
 
 /* 일반 페이지 */
 .crumbs { font-size: 13px; color: var(--sub); margin-bottom: 6px; }
@@ -110,34 +118,37 @@ th { font-size: 13px; color: var(--sub); font-weight: 600; }
 details { border-top: 1px solid var(--line); padding: 12px 0; }
 details summary { cursor: pointer; font-weight: 700; min-height: 32px; }
 
-/* ---------------- 지도 가격 마커 (Leaflet · 네이버 · 카카오 공용) ---------------- */
+/* ---------------- 지도 가격 마커 (Leaflet · 네이버 · 카카오 공용) ----------------
+   흰 말풍선에 가격, 아래에 매장명. 점(좌표)은 말풍선 꼬리 끝. */
 .ppin-wrap { background: none; border: 0; }
 .ppin {
-  position: relative; display: inline-flex; flex-direction: column; align-items: center;
-  padding: 4px 8px 3px; border-radius: var(--radius-s); border: 1px solid #C4C8CF; background: #fff; color: var(--ink);
-  font-family: inherit; text-align: center; white-space: nowrap; cursor: pointer;
-  box-shadow: 0 1px 3px rgba(25, 26, 32, 0.18);
+  position: relative; display: inline-flex; flex-direction: column; align-items: center; gap: 7px;
+  padding: 0; border: 0; background: none; font-family: inherit; cursor: pointer; color: var(--ink);
 }
-.ppin b { font-size: 14px; font-weight: 800; line-height: 18px; font-variant-numeric: tabular-nums; }
-.ppin small { font-size: 11px; line-height: 14px; color: var(--sub); }
-.ppin::after {
+.ppin .pb {
+  position: relative; display: inline-flex; align-items: center; gap: 4px; height: 28px; padding: 0 10px;
+  border-radius: 14px; border: 1px solid var(--line-3); background: #fff; white-space: nowrap;
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.18);
+}
+.ppin .pb::after {
   content: ""; position: absolute; left: 50%; bottom: -5px; width: 8px; height: 8px; margin-left: -4px;
   background: inherit; border-right: inherit; border-bottom: inherit; transform: rotate(45deg);
 }
-.ppin.low { border: 1.5px solid var(--ink); }
-.ppin.low::before {
-  content: "최저"; position: absolute; top: -11px; left: -6px; background: var(--low); color: var(--low-ink);
-  font-size: 11px; font-weight: 800; line-height: 16px; padding: 0 5px; border-radius: 4px; border: 1px solid #fff;
-}
-.ppin.unk { border-style: dashed; border-color: var(--faint); }
-.ppin.unk b { font-size: 13px; color: var(--sub); }
-.ppin.on { background: var(--primary); border-color: var(--primary); color: var(--on-primary); z-index: 10; box-shadow: 0 4px 12px rgba(25, 26, 32, 0.3); }
+.ppin b { font-size: 13px; font-weight: 700; line-height: 18px; font-variant-numeric: tabular-nums; }
+.ppin .pl { font-size: 11px; font-weight: 700; line-height: 16px; padding: 0 4px; margin-left: -4px; border-radius: 4px; background: var(--low-bg); color: var(--low-ink); }
+.ppin .pn { font-size: 11px; font-weight: 600; line-height: 14px; color: var(--ink-2); white-space: nowrap; text-shadow: 0 0 2px #fff, 0 0 2px #fff, 0 0 3px #fff; }
+.ppin.low .pb { border-color: var(--low); }
+.ppin.unk .pb { border-color: var(--line-3); }
+.ppin.unk b { font-weight: 600; color: var(--faint); }
+.ppin.on .pb { background: var(--primary); border-color: var(--primary); color: var(--on-primary); box-shadow: 0 3px 10px rgba(0, 0, 0, 0.25); }
 .ppin.on b { color: var(--on-primary); }
-.ppin.on small { color: var(--on-primary); }
-.ppin.hover:not(.on) { border-color: var(--ink); border-width: 1.5px; }
-.ppin-wrap .ppin { position: absolute; transform: translate(-50%, calc(-100% - 6px)); }
+.ppin.on .pl { background: #fff; }
+.ppin.on .pn { font-weight: 700; color: var(--ink); }
+.ppin.hover:not(.on) .pb { border-color: var(--ink); }
+.ppin-wrap .ppin { position: absolute; transform: translate(-50%, -34px); }
 .ppin-wrap:has(.ppin.on) { z-index: 1000 !important; }
-.ppin:focus-visible { outline: 3px solid var(--low); outline-offset: 2px; }
+.ppin:focus-visible { outline: none; }
+.ppin:focus-visible .pb { outline: 2px solid var(--primary); outline-offset: 2px; }
 
 /* 키가 없을 때 쓰는 오픈스트리트맵 타일을 회색조로 (네이버 회색 스타일과 비슷한 느낌) */
 .map-gray .leaflet-tile-pane { filter: grayscale(1) brightness(1.04) contrast(0.92); }

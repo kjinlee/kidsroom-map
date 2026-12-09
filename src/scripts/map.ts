@@ -28,7 +28,7 @@ export interface MapApi {
 /** 14000 → 1.4만, 12500 → 1.25만 */
 export const shortPrice = (n: number) => (n / 10000).toFixed(n % 1000 === 0 ? 1 : 2) + '만';
 
-/** 가격 마커 버튼 */
+/** 가격 마커 버튼: 말풍선(가격) + 매장명 */
 export function pinEl(p: Pin, mode: Mode, low: boolean): HTMLButtonElement {
   const r = p[mode];
   const el = document.createElement('button');
@@ -36,12 +36,17 @@ export function pinEl(p: Pin, mode: Mode, low: boolean): HTMLButtonElement {
   el.className = 'ppin' + (r ? '' : ' unk') + (low ? ' low' : '');
   el.dataset.id = p.id;
   const day = mode === 'wd' ? '평일' : '주말';
-  el.setAttribute('aria-label', `${p.name}, ${r ? `${day} 30분 ${r[0].toLocaleString('ko-KR')}원${r[0] !== r[1] ? '부터' : ''}` : '가격 미확인'}${low ? ', 최저' : ''}`);
+  el.setAttribute('aria-label', `${p.name}, ${r ? `${day} 30분 ${r[0].toLocaleString('ko-KR')}원${r[0] !== r[1] ? '부터' : ''}` : '요금 미확인'}${low ? ', 최저' : ''}`);
+  const pb = document.createElement('span');
+  pb.className = 'pb';
+  if (low) { const l = document.createElement('span'); l.className = 'pl'; l.textContent = '최저'; pb.append(l); }
   const b = document.createElement('b');
-  b.textContent = r ? shortPrice(r[0]) + (r[0] !== r[1] ? '~' : '') : '가격 미확인';
-  const s = document.createElement('small');
-  s.textContent = p.short;
-  el.append(b, s);
+  b.textContent = r ? r[0].toLocaleString('ko-KR') + (r[0] !== r[1] ? '~' : '') : '요금 미확인';
+  pb.append(b);
+  const n = document.createElement('span');
+  n.className = 'pn';
+  n.textContent = p.short;
+  el.append(pb, n);
   return el;
 }
 

@@ -2,8 +2,8 @@
 import { link } from '../../lib/paths';
 import Base from '../../layouts/Base.astro';
 import AdSlot from '../../components/AdSlot.astro';
-import { stores, storesIn, getArea, per30, fmtRange, won, num, ym, areaStats, josa, weekdayRank, type Store } from '../../lib/data';
-import { ICON, LOGO } from '../../lib/icons';
+import { stores, storesIn, getArea, per30, fmtRange, won, num, ym, areaStats, josa, weekdayRank, metaOf, type Store } from '../../lib/data';
+import { ICON } from '../../lib/icons';
 import Item from '../../components/StoreItem.astro';
 import { SITE } from '../../config';
 
@@ -57,140 +57,127 @@ const jsonld = [
   },
 ];
 const mailSubject = encodeURIComponent(`[정보 수정] ${s.name}`);
+const photoSubject = encodeURIComponent(`[사진 등록] ${s.name}`);
 const tilde = (r: [number, number] | null) => (r && r[0] !== r[1] ? '~' : '');
 const facilities = [s.open24 && '24시간', s.partyOk && '단독 대관', s.parkingFree && '무료 주차', s.water && '워터룸'].filter(Boolean) as string[];
 const tags = [...new Set([...facilities, ...s.features])];
+const meta = metaOf(s).slice(0, 2);
+const routeUrl = `https://map.naver.com/p/search/${encodeURIComponent(s.address || s.name)}`;
+const photos = s.photos ?? [];
+const hasBar = !!(s.bookingUrl || s.phone);
 ---
 <Base title={title} description={description} jsonld={jsonld} bare>
   <header class="abar">
     <a class="ib" href={link(`/${area.slug}/`)} data-back aria-label={`${area.name} 지도로 돌아가기`}><Fragment set:html={ICON.back} /></a>
-    <a class="alogo" href={link('/')} aria-label={`${SITE.name} 처음으로`}><Fragment set:html={LOGO(24)} /><span>{SITE.name}</span></a>
+    <span class="abar-t" data-abar-t>{s.brand}</span>
     <button type="button" class="ib" data-share aria-label="공유하기"><Fragment set:html={ICON.share} /></button>
   </header>
 
-  <main class="sd" data-sd>
+  <main class:list={['sd', { 'has-bar': hasBar }]} data-sd>
     <div class="shead">
       <nav class="crumbs" aria-label="위치"><a href={link('/')}>홈</a> › <a href={link(`/${area.slug}/`)}>{area.name} 무인키즈카페</a></nav>
-      <h1><strong>{s.brand}</strong> <span>{s.branch}</span></h1>
-      <p class="facts">
-        <span><Fragment set:html={s.lat == null ? ICON.pinOff : ICON.pin} />{s.lat == null ? '위치 확인 중' : s.dong}</span>
-        {s.hoursShort && <span><Fragment set:html={ICON.clock} />{s.hoursShort}</span>}
-        {s.parkingFree && <span><Fragment set:html={ICON.park} />무료</span>}
-        {s.partyOk && <span><Fragment set:html={ICON.party} />대관</span>}
-        {s.water && <span><Fragment set:html={ICON.drop} />워터룸</span>}
-      </p>
+      <h1>{s.brand} <span>{s.branch}</span></h1>
+      <p class="meta">{meta.map((t, i) => <>{i > 0 && <i aria-hidden="true">|</i>}{t}</>)}</p>
     </div>
 
-    <section class="pbox" aria-labelledby="p-h">
-      <div class="ph">
-        <h2 id="p-h">30분 요금</h2>
-        <div class="seg" role="group" aria-label="강조할 요일">
-          <button type="button" data-day="wd" aria-pressed="true">평일</button>
-          <button type="button" data-day="we" aria-pressed="false">주말</button>
-        </div>
+    {photos.length > 0 && (
+      <div class="photos" role="list" aria-label="매장 사진">
+        {photos.map((ph) => (
+          <figure role="listitem"><img src={ph.src} alt={ph.alt} loading="lazy" decoding="async" />{ph.credit && <figcaption>{ph.credit}</figcaption>}</figure>
+        ))}
       </div>
+    )}
+
+    <div class="acts">
+      {s.phone && <a class="act" href={`tel:${s.phone}`}><span><Fragment set:html={ICON.phoneL} /></span>전화</a>}
+      {s.bookingUrl && <a class="act" href={s.bookingUrl} target="_blank" rel="noopener nofollow"><span><Fragment set:html={ICON.cal} /></span>예약</a>}
+      <a class="act" href={routeUrl} target="_blank" rel="noopener"><span><Fragment set:html={ICON.route} /></span>길찾기</a>
+      <button type="button" class="act" data-share><span><Fragment set:html={ICON.share} /></span>공유</button>
+    </div>
+
+    <section class="blk" aria-labelledby="p-h">
+      <h2 id="p-h">요금 <small>30분 기준</small></h2>
       {s.price ? (
-        <div class="pcells">
-          <div class="pc on" data-cell="wd">
-            <small>평일 30분 {isLow && <span class="low">최저</span>}</small>
-            <span class="v num"><b>{num(wd![0])}</b>원{tilde(wd)}</span>
-          </div>
-          <div class="pc" data-cell="we">
-            <small>주말·공휴일 30분</small>
-            <span class="v num"><b>{num(we![0])}</b>원{tilde(we)}</span>
-          </div>
-        </div>
+        <table class="ptab num">
+          <tr><th scope="row">평일</th><td>{num(wd![0])}원{tilde(wd)}{isLow && <span class="low">최저</span>}</td></tr>
+          <tr><th scope="row">주말·공휴일</th><td>{num(we![0])}원{tilde(we)}</td></tr>
+        </table>
       ) : (
-        <p class="nop">공개된 요금을 아직 찾지 못했어요. 매장 예약 화면에서 확인해 주세요.</p>
+        <p class="nop">공개 요금 미확인. 매장 예약 화면 확인 필요.</p>
       )}
-      <ul class="pmeta">
-        {rank && <li>{area.name} 평일 가격 <b class="num">{rank.rank}번째</b> / 요금 공개 {rank.of}곳</li>}
-        {diff !== null && diff !== 0 && <li>{area.name} 평균보다 30분에 <b class="num">{won(Math.abs(diff))}</b> {diff < 0 ? '저렴해요' : '비싸요'}</li>}
-        {s.price && s.price.unitMinutes !== 30 && <li>매장 표기: {unitLabel} 평일 {fmtRange(s.price.weekday)}, 주말 {fmtRange(s.price.weekend)}</li>}
-        <li>예약 단위 · 최소 이용시간 {s.minUse ?? '확인 중'}</li>
-      </ul>
+      <dl class="kv num">
+        {rank && <><dt>{area.name} 순위</dt><dd>평일 {rank.rank}위 / {rank.of}곳</dd></>}
+        {st.avgWeekday && <><dt>{area.name} 평균</dt><dd>{won(st.avgWeekday)}{diff !== null && diff !== 0 && <span class="dim"> ({diff > 0 ? '+' : '−'}{num(Math.abs(diff))}원)</span>}</dd></>}
+        {s.price && s.price.unitMinutes !== 30 && <><dt>매장 표기</dt><dd>{unitLabel} 평일 {fmtRange(s.price.weekday)}, 주말 {fmtRange(s.price.weekend)}</dd></>}
+        <dt>최소 이용</dt><dd class:list={{ dim: !s.minUse }}>{s.minUse ?? '정보 없음'}</dd>
+      </dl>
     </section>
 
-    <section class="info" aria-label="매장 정보">
-      <div class="row">
-        <span class="k">주소</span>
-        <span class="val">{s.address || '확인 중'}</span>
-        {s.address && <button type="button" class="mini" data-copy={s.address}><Fragment set:html={ICON.copy} />복사</button>}
-      </div>
-      <div class="row"><span class="k">운영</span><span class="val">{s.hours || '확인 중'}</span></div>
-      <div class="row"><span class="k">예약</span><span class="val">{s.booking}</span></div>
-      {s.phone && <div class="row"><span class="k">전화</span><span class="val"><a href={`tel:${s.phone}`}>{s.phone}</a></span></div>}
-      <div class="row"><span class="k">주차</span><span class="val">{s.parkingFree ? '무료 주차 가능' : '매장 문의'}</span></div>
-      {tags.length > 0 && <div class="tags">{tags.map((t) => <span>{t}</span>)}</div>}
+    <section class="blk" aria-labelledby="i-h">
+      <h2 id="i-h">정보</h2>
+      <ul class="info">
+        <li><Fragment set:html={ICON.route} /><span>{s.address || '주소 미확인'}{s.address && <button type="button" class="copy" data-copy={s.address}>복사</button>}</span></li>
+        <li><Fragment set:html={ICON.clock} /><span>{s.hours || '영업시간 미확인'}</span></li>
+        <li><Fragment set:html={ICON.cal} /><span>{s.booking || '예약 방법 미확인'}</span></li>
+        <li><Fragment set:html={ICON.car} /><span>{s.parkingFree ? '무료 주차' : '주차 매장 문의'}</span></li>
+        {tags.length > 0 && <li><Fragment set:html={ICON.star} /><span>{tags.join(', ')}</span></li>}
+      </ul>
       {s.lat != null && <div class="minimap" data-minimap data-lat={s.lat} data-lng={s.lng} data-name={s.brand} data-short={s.short} data-wd={wd?.[0] ?? ''} data-we={we?.[0] ?? ''}></div>}
     </section>
 
     <AdSlot slot={import.meta.env.PUBLIC_ADSENSE_SLOT_DETAIL} />
 
-    <section class="more" aria-labelledby="m-h">
-      <h2 id="m-h">{area.name} 다른 키즈룸 <small>평일 30분 가격순</small></h2>
+    <section class="blk more" aria-labelledby="m-h">
+      <div class="mh"><h2 id="m-h">{area.name} 다른 키즈룸</h2><span>평일 가격순</span></div>
       <ol class="olist">
-        {others.map((o) => <Item s={o} rank={wdv(o) === Infinity ? null : ranked.indexOf(o) + 1} low={wdv(o) === minWd} />)}
+        {others.map((o) => <Item s={o} low={wdv(o) === minWd && minWd !== Infinity} />)}
       </ol>
-      <a class="btn wide" href={link(`/${area.slug}/`)}><Fragment set:html={ICON.map} />{area.name} 지도에서 {all.length}곳 보기</a>
+      <a class="btn wide" href={link(`/${area.slug}/`)}>{area.name} 지도 · {all.length}곳</a>
     </section>
 
     <AdSlot slot={import.meta.env.PUBLIC_ADSENSE_SLOT_DETAIL} />
 
     <section class="src">
-      <p>
-        출처: {s.sources.length ? s.sources.map((x, i) => <>{i > 0 && ', '}<a href={x.url} rel="nofollow noopener" target="_blank">{x.label}</a></>) : '매장 공개 정보'} · {s.checkedAt} 확인.
-        {josa(s.name, '은', '는')} 이 사이트와 관계없는 매장이에요.
-      </p>
-      <a class="btn" href={`mailto:${SITE.contactEmail}?subject=${mailSubject}`}>정보 수정 요청</a>
+      <p>출처 {s.sources.length ? s.sources.map((x, i) => <>{i > 0 && ', '}<a href={x.url} rel="nofollow noopener" target="_blank">{x.label}</a></>) : '매장 공개 정보'}, {s.checkedAt} 확인<br />예약 전 매장 확인 필요. 본 사이트는 매장과 무관한 정보 정리 서비스.</p>
+      <p class="links"><a href={`mailto:${SITE.contactEmail}?subject=${mailSubject}`}>정보 수정 요청</a><a href={`mailto:${SITE.contactEmail}?subject=${photoSubject}`}>매장 사진 등록</a></p>
     </section>
   </main>
 
-  <div class="sbar">
-    <div class="sp">
-      {wd ? <><small data-sb-l>평일 30분</small><span class="num"><b data-sb-v>{num(wd[0])}</b>원<span data-sb-t>{tilde(wd)}</span></span></> : <><small>30분</small><span>미확인</span></>}
+  {hasBar && (
+    <div class="sbar">
+      {s.bookingUrl ? (
+        <>
+          {s.phone && <a class="sq" href={`tel:${s.phone}`} aria-label="전화 문의"><Fragment set:html={ICON.phoneL} /></a>}
+          <a class="btn btn-primary" href={s.bookingUrl} target="_blank" rel="noopener nofollow">예약하기</a>
+        </>
+      ) : (
+        <a class="btn btn-primary" href={`tel:${s.phone}`}><Fragment set:html={ICON.phoneL} />전화 문의</a>
+      )}
     </div>
-    {s.bookingUrl ? (
-      <a class="btn btn-primary" href={s.bookingUrl} target="_blank" rel="noopener nofollow">예약하기<Fragment set:html={ICON.ext} /></a>
-    ) : s.phone ? (
-      <a class="btn btn-dark" href={`tel:${s.phone}`}><Fragment set:html={ICON.phone} />전화 문의</a>
-    ) : (
-      <button type="button" class="btn" disabled>예약 링크 확인 중</button>
-    )}
-  </div>
+  )}
   <p class="toast" data-toast role="status" hidden></p>
 </Base>
 
 <script>
   import { createMap } from '../../scripts/map';
-  const root = document.querySelector<HTMLElement>('[data-sd]')!;
   const toast = document.querySelector<HTMLElement>('[data-toast]')!;
   const say = (t: string) => { toast.textContent = t; toast.hidden = false; setTimeout(() => (toast.hidden = true), 1800); };
 
-  // 평일/주말 강조 (지도 화면과 같은 설정을 씀)
-  const cells = root.querySelectorAll<HTMLElement>('[data-cell]');
-  const setDay = (d: string) => {
-    root.querySelectorAll<HTMLButtonElement>('[data-day]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.day === d)));
-    cells.forEach((c) => c.classList.toggle('on', c.dataset.cell === d));
-    const cell = root.querySelector<HTMLElement>(`[data-cell="${d}"] .v`);
-    const v = document.querySelector('[data-sb-v]'), l = document.querySelector('[data-sb-l]'), t = document.querySelector('[data-sb-t]');
-    if (cell && v && l && t) { v.textContent = cell.querySelector('b')!.textContent; t.textContent = cell.textContent!.endsWith('~') ? '~' : ''; l.textContent = d === 'wd' ? '평일 30분' : '주말 30분'; }
-    try { localStorage.setItem('krm-day', d); } catch {}
-  };
-  root.querySelectorAll<HTMLButtonElement>('[data-day]').forEach((b) => b.addEventListener('click', () => setDay(b.dataset.day!)));
-  try { if (localStorage.getItem('krm-day') === 'we') setDay('we'); } catch {}
-
-  // 뒤로: 지도에서 왔으면 history 로 (상태 그대로)
+  // 뒤로: 지도에서 왔으면 history 로 (지도 상태 그대로)
   document.querySelector<HTMLAnchorElement>('[data-back]')?.addEventListener('click', (e) => {
     try { if (document.referrer && new URL(document.referrer).origin === location.origin && history.length > 1) { e.preventDefault(); history.back(); } } catch {}
   });
-  document.querySelector('[data-share]')?.addEventListener('click', async () => {
+  document.querySelectorAll('[data-share]').forEach((b) => b.addEventListener('click', async () => {
     const data = { title: document.title, url: location.href };
-    try { if (navigator.share) await navigator.share(data); else { await navigator.clipboard.writeText(location.href); say('링크를 복사했어요'); } } catch {}
-  });
-  document.querySelectorAll<HTMLButtonElement>('[data-copy]').forEach((b) => b.addEventListener('click', async () => {
-    try { await navigator.clipboard.writeText(b.dataset.copy!); say('주소를 복사했어요'); } catch { say('복사하지 못했어요'); }
+    try { if (navigator.share) await navigator.share(data); else { await navigator.clipboard.writeText(location.href); say('링크 복사됨'); } } catch {}
   }));
+  document.querySelectorAll<HTMLButtonElement>('[data-copy]').forEach((b) => b.addEventListener('click', async () => {
+    try { await navigator.clipboard.writeText(b.dataset.copy!); say('주소 복사됨'); } catch { say('복사 실패'); }
+  }));
+  // 스크롤하면 위 막대에 매장명
+  const t = document.querySelector<HTMLElement>('[data-abar-t]');
+  const h1 = document.querySelector('h1');
+  if (t && h1) new IntersectionObserver(([en]) => t.classList.toggle('on', !en.isIntersecting), { rootMargin: '-52px 0px 0px 0px' }).observe(h1);
 
   const el = document.querySelector<HTMLElement>('[data-minimap]');
   if (el) {
@@ -206,59 +193,66 @@ const tags = [...new Set([...facilities, ...s.features])];
 </script>
 
 <style>
-  .abar { position: sticky; top: 0; z-index: 1100; height: 52px; display: flex; align-items: center; justify-content: space-between; padding: 0 4px; background: var(--bg); border-bottom: 1px solid var(--line); }
-  .ib { width: 44px; height: 44px; display: grid; place-items: center; border: 0; background: none; color: var(--ink); cursor: pointer; }
-  .alogo { display: flex; align-items: center; gap: 6px; text-decoration: none; font-weight: 800; font-size: 15px; }
+  .abar { position: sticky; top: 0; z-index: 1100; height: 52px; display: flex; align-items: center; justify-content: space-between; padding: 0 4px; background: var(--bg); }
+  .abar-t { flex: 1; text-align: center; font-size: 16px; font-weight: 600; opacity: 0; transition: opacity .15s; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .abar-t:global(.on) { opacity: 1; }
+  .ib { width: 44px; height: 44px; display: grid; place-items: center; border: 0; background: none; color: var(--ink); cursor: pointer; flex: none; }
   .sd { max-width: 640px; margin: 0 auto; padding-bottom: 24px; }
-  :global(body) { padding-bottom: calc(72px + env(safe-area-inset-bottom)); }
-  :global(.foot) { margin-top: 16px; }
-  .shead { padding: 14px 16px 12px; }
-  h1 { margin: 2px 0 6px; font-size: 22px; line-height: 30px; letter-spacing: -0.02em; }
-  h1 span { font-size: 16px; font-weight: 600; color: var(--sub); }
-  .shead .facts { margin: 0; font-size: 13px; flex-wrap: wrap; white-space: normal; }
+  .sd.has-bar { padding-bottom: calc(84px + env(safe-area-inset-bottom)); }
+  .shead { padding: 4px 20px 4px; }
+  .crumbs { font-size: 13px; color: var(--faint); margin: 0 0 2px; }
+  .crumbs a { color: var(--faint); }
+  h1 { margin: 0; font-size: 22px; line-height: 30px; font-weight: 700; }
+  h1 span { font-size: 16px; font-weight: 500; color: var(--faint); }
+  .shead .meta { margin: 4px 0 0; font-size: 14px; }
 
-  .pbox { margin: 0 16px; padding: 14px; border: 1px solid var(--line); border-radius: var(--radius-l); }
-  .ph { display: flex; align-items: center; justify-content: space-between; margin-bottom: 10px; }
-  .ph h2 { margin: 0; font-size: 15px; }
-  .ph .seg button { height: 28px; font-size: 13px; }
-  .pcells { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
-  .pc { padding: 10px 12px; border-radius: var(--radius); background: var(--neutral); border: 1.5px solid transparent; }
-  .pc.on { background: var(--bg); border-color: var(--ink); }
-  .pc small { display: flex; align-items: center; gap: 6px; font-size: 12px; color: var(--sub); line-height: 18px; }
-  .pc.on small { color: var(--ink); font-weight: 700; }
-  .pc .v { display: block; font-size: 15px; font-weight: 600; margin-top: 2px; }
-  .pc .v b { font-size: 22px; font-weight: 800; }
-  .pc.on .v { color: var(--price); }
+  .photos { display: flex; gap: 6px; overflow-x: auto; padding: 12px 20px 0; scroll-snap-type: x mandatory; scrollbar-width: none; }
+  .photos figure { margin: 0; flex: none; width: 72%; max-width: 320px; scroll-snap-align: start; position: relative; }
+  .photos img { width: 100%; aspect-ratio: 4 / 3; object-fit: cover; border-radius: var(--radius-l); background: var(--neutral); display: block; }
+  .photos figcaption { position: absolute; right: 8px; bottom: 6px; font-size: 11px; color: #fff; text-shadow: 0 1px 2px rgba(0,0,0,.6); }
+
+  .acts { display: flex; padding: 12px 8px 14px; border-bottom: 8px solid var(--neutral); }
+  .act { flex: 1; display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 6px 0; border: 0; background: none; font-size: 13px; color: var(--ink-2); text-decoration: none; cursor: pointer; }
+  .act span { width: 44px; height: 44px; border-radius: 22px; background: var(--neutral); display: grid; place-items: center; color: var(--ink-2); }
+
+  .blk { padding: 20px 20px; border-bottom: 8px solid var(--neutral); }
+  .blk h2 { font-size: 17px; font-weight: 700; margin: 0 0 12px; }
+  .blk h2 small { font-size: 13px; font-weight: 400; color: var(--faint); margin-left: 4px; }
+  .ptab { width: 100%; border: 1px solid var(--line); border-radius: 10px; border-collapse: separate; border-spacing: 0; overflow: hidden; }
+  .ptab th, .ptab td { padding: 13px 16px; font-size: 15px; border-bottom: 1px solid var(--line); }
+  .ptab tr:last-child th, .ptab tr:last-child td { border-bottom: 0; }
+  .ptab th { color: var(--ink-3); font-weight: 400; }
+  .ptab td { text-align: right; font-weight: 700; }
+  .ptab .low { margin-left: 6px; vertical-align: 1px; }
   .nop { margin: 0; font-size: 14px; color: var(--sub); }
-  .pmeta { list-style: none; margin: 12px 0 0; padding: 10px 0 0; border-top: 1px solid var(--line-2); font-size: 13px; color: var(--ink-3); display: grid; gap: 4px; }
-  .pmeta b { color: var(--ink); }
+  .kv { display: grid; grid-template-columns: 96px 1fr; row-gap: 6px; margin: 12px 0 0; font-size: 14px; }
+  .kv dt { color: var(--sub); }
+  .kv dd { margin: 0; }
+  .dim { color: var(--faint); }
 
-  .info { margin: 16px 16px 0; }
-  .row { display: flex; align-items: center; gap: 12px; min-height: 44px; border-bottom: 1px solid var(--line-2); font-size: 14px; }
-  .k { flex: none; width: 3em; color: var(--sub); }
-  .val { flex: 1; min-width: 0; padding: 10px 0; }
-  .mini { flex: none; display: inline-flex; align-items: center; gap: 3px; height: 32px; padding: 0 10px; border: 1px solid var(--line); border-radius: var(--radius-s); background: var(--bg); font-size: 12px; cursor: pointer; color: var(--ink); }
-  .tags { display: flex; flex-wrap: wrap; gap: 6px; margin: 12px 0; }
-  .tags span { font-size: 12px; padding: 4px 8px; border-radius: var(--radius-s); background: var(--neutral); color: var(--ink-3); }
-  .minimap { height: 180px; border-radius: var(--radius-l); overflow: hidden; margin-top: 8px; background: var(--map-bg); position: relative; z-index: 0; }
+  .info { list-style: none; margin: 0; padding: 0; }
+  .info li { display: flex; gap: 12px; padding: 10px 0; font-size: 15px; line-height: 22px; }
+  .info li :global(svg) { flex: none; color: var(--faint); margin-top: 2px; }
+  .copy { margin-left: 8px; border: 0; background: none; padding: 0; font-size: 13px; color: var(--sub); text-decoration: underline; cursor: pointer; }
+  .minimap { height: 150px; border-radius: 10px; overflow: hidden; margin-top: 10px; background: var(--map-bg); position: relative; z-index: 0; }
 
-  .sd :global(.ad) { margin-top: 16px; border-top: 1px solid var(--line); }
-  .more { margin-top: 16px; }
-  .more h2 { font-size: 16px; margin: 0; padding: 0 16px 8px; }
-  .more h2 small { font-size: 12px; font-weight: 500; color: var(--sub); margin-left: 4px; }
-  .olist { list-style: none; margin: 0; padding: 0; border-top: 1px solid var(--line); }
-  .wide { display: flex; margin: 12px 16px 0; }
-  .src { padding: 16px; font-size: 12px; color: var(--sub); }
-  .src p { margin: 0 0 10px; }
+  .more { padding-left: 0; padding-right: 0; }
+  .mh { display: flex; justify-content: space-between; align-items: baseline; padding: 0 20px 4px; }
+  .mh h2 { margin: 0; }
+  .mh span { font-size: 14px; color: var(--sub); }
+  .olist { list-style: none; margin: 0; padding: 0; }
+  .wide { display: flex; margin: 12px 20px 0; }
+  .src { padding: 16px 20px; font-size: 12px; line-height: 18px; color: var(--faint); }
+  .src p { margin: 0 0 8px; }
+  .src a { color: var(--sub); }
+  .links { display: flex; gap: 16px; }
 
-  .sbar { position: fixed; left: 0; right: 0; bottom: 0; z-index: 1100; display: flex; align-items: center; gap: 12px; padding: 10px 16px max(10px, env(safe-area-inset-bottom)); background: var(--bg); border-top: 1px solid var(--line); }
-  .sp { flex: 1; display: flex; flex-direction: column; }
-  .sp small { font-size: 12px; color: var(--sub); }
-  .sp b { font-size: 20px; font-weight: 800; color: var(--price); }
-  .sbar .btn { min-height: 48px; padding: 0 20px; min-width: 140px; }
-  .toast { position: fixed; left: 50%; bottom: 90px; transform: translateX(-50%); z-index: 1200; background: var(--ink); color: #fff; font-size: 13px; padding: 8px 14px; border-radius: 8px; margin: 0; }
+  .sbar { position: fixed; left: 0; right: 0; bottom: 0; z-index: 1100; display: flex; gap: 8px; padding: 10px 20px max(16px, env(safe-area-inset-bottom)); background: var(--bg); border-top: 1px solid var(--line-2); }
+  .sbar .btn { flex: 1; min-height: 52px; font-size: 16px; font-weight: 700; border-radius: 10px; }
+  .sbar .sq { flex: none; width: 52px; height: 52px; border-radius: 10px; border: 1px solid var(--line); display: grid; place-items: center; color: var(--ink-2); }
+  .toast { position: fixed; left: 50%; bottom: 100px; transform: translateX(-50%); z-index: 1200; background: var(--ink); color: #fff; font-size: 13px; padding: 8px 14px; border-radius: 8px; margin: 0; }
   .toast[hidden] { display: none; }
   @media (min-width: 900px) {
-    .sbar { left: 50%; right: auto; width: 640px; transform: translateX(-50%); border: 1px solid var(--line); border-bottom: 0; border-radius: 12px 12px 0 0; }
+    .sbar { left: 50%; right: auto; width: 640px; transform: translateX(-50%); }
   }
 </style>

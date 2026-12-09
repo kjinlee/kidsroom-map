@@ -1,0 +1,113 @@
+---
+import { link } from '../../lib/paths';
+import Base from '../../layouts/Base.astro';
+import AreaExplorer from '../../components/AreaExplorer.astro';
+import AdSlot from '../../components/AdSlot.astro';
+import { areas, storesIn, areaStats, won, ym, per30, josa, type Area } from '../../lib/data';
+
+export function getStaticPaths() {
+  return areas.map((a) => ({ params: { area: a.slug }, props: { area: a } }));
+}
+const { area } = Astro.props as { area: Area };
+const list = storesIn(area.slug);
+const st = areaStats(list);
+const month = ym(st.lastChecked);
+const title = `${area.name} 무인키즈카페 요금 비교 (${month})`;
+const description = `${area.name} 무인 키즈카페·키즈파티룸 ${st.count}곳의 평일·주말 30분 대관 요금을 지도에서 비교하세요.` +
+  (st.cheapest ? ` 평일 30분 최저 ${won(st.cheapest.v)}(${st.cheapest.s.name}),` : '') +
+  (st.priciest ? ` 주말 최고 ${won(st.priciest.v)}.` : '') + ` ${month} 확인.`;
+
+const base = Astro.site!;
+const url = (p: string) => new URL(link(p), base).href;
+const faqs = [
+  {
+    q: `${area.name} 무인키즈카페 평균 요금은 얼마인가요?`,
+    a: st.pricedCount
+      ? `요금이 공개된 ${st.pricedCount}곳 기준으로 30분 대관 평균은 평일 약 ${won(st.avgWeekday)}, 주말·공휴일 약 ${won(st.avgWeekend)}이에요. 가장 저렴한 곳은 ${st.cheapest!.s.name}(평일 30분 ${won(st.cheapest!.v)}부터)이에요.`
+      : '아직 공개된 요금이 없어요.',
+  },
+  {
+    q: `${area.name}에 24시간 운영하는 무인키즈카페가 있나요?`,
+    a: st.open24.length ? `${josa(st.open24.map((s) => s.name).join(', '), '이', '가')} 24시간 운영해요. 야간이나 이른 아침에도 예약할 수 있어요.` : '현재 정리된 매장 중에는 24시간 운영하는 곳이 없어요.',
+  },
+  {
+    q: `${area.name}에서 아이 생일파티 대관이 되는 곳은 어디인가요?`,
+    a: st.party.length ? `${josa(st.party.map((s) => s.name).join(', '), '은', '는')} 파티용품이나 포토존을 갖추고 있거나 단독 대관을 내세우는 곳이에요. 인원 기준과 추가 요금은 매장마다 달라요.` : '파티 대관을 내세운 매장이 아직 없어요.',
+  },
+  {
+    q: '무인키즈카페는 예약 없이 가도 되나요?',
+    a: '대부분 한 팀만 쓰는 대관형이라 네이버 예약 등으로 미리 예약해야 해요. 예약하면 출입 비밀번호를 문자나 카카오톡으로 받는 방식이 많아요.',
+  },
+];
+const jsonld = [
+  {
+    '@context': 'https://schema.org', '@type': 'BreadcrumbList',
+    itemListElement: [
+      { '@type': 'ListItem', position: 1, name: '홈', item: url('/') },
+      { '@type': 'ListItem', position: 2, name: `${area.name} 무인키즈카페`, item: url(`/${area.slug}/`) },
+    ],
+  },
+  {
+    '@context': 'https://schema.org', '@type': 'ItemList', name: title,
+    itemListElement: list.map((s, i) => ({ '@type': 'ListItem', position: i + 1, url: url(`/${area.slug}/${s.slug}/`), name: s.name })),
+  },
+  {
+    '@context': 'https://schema.org', '@type': 'FAQPage',
+    mainEntity: faqs.map((f) => ({ '@type': 'Question', name: f.q, acceptedAnswer: { '@type': 'Answer', text: f.a } })),
+  },
+];
+const cheap3 = list.filter((s) => s.price).sort((a, b) => per30(a, 'weekday')![0] - per30(b, 'weekday')![0]).slice(0, 3);
+---
+<Base title={title} description={description} jsonld={jsonld}>
+  <div class="wrap section">
+    <nav class="crumbs" aria-label="위치"><a href={link('/')}>홈</a> › {area.name}</nav>
+    <h1>{title}</h1>
+    <p class="intro">
+      {area.region} {area.name}의 무인 키즈카페·키즈파티룸 <strong>{st.count}곳</strong>을 모았어요.
+      {st.cheapest && <>평일 30분은 <strong class="price wd">{won(st.cheapest.v)}</strong>부터, </>}
+      {st.priciest && <>주말엔 최고 <strong class="price we">{won(st.priciest.v)}</strong>까지 받아요. </>}
+      핀을 누르면 매장이 목록에서 표시돼요.
+    </p>
+
+    <AreaExplorer area={area} list={list} />
+
+    <AdSlot slot={import.meta.env.PUBLIC_ADSENSE_SLOT_LIST} />
+
+    <section class="section summary">
+      <h2>{area.name} 무인키즈카페 한눈에 정리</h2>
+      <div class="cols">
+        <div>
+          <h3>평일에 가장 저렴한 곳</h3>
+          <ol>{cheap3.map((s) => <li><a href={link(`/${area.slug}/${s.slug}/`)}>{s.name}</a> · <span class="price wd">{won(per30(s, 'weekday')![0])}</span>부터</li>)}</ol>
+        </div>
+        <div>
+          <h3>24시간 운영</h3>
+          {st.open24.length ? <ul>{st.open24.map((s) => <li><a href={link(`/${area.slug}/${s.slug}/`)}>{s.name}</a></li>)}</ul> : <p class="muted">없음</p>}
+        </div>
+        <div>
+          <h3>워터룸이 있는 곳</h3>
+          {st.water.length ? <ul>{st.water.map((s) => <li><a href={link(`/${area.slug}/${s.slug}/`)}>{s.name}</a></li>)}</ul> : <p class="muted">없음</p>}
+        </div>
+      </div>
+    </section>
+
+    <section class="section">
+      <h2>자주 묻는 질문</h2>
+      {faqs.map((f) => (
+        <details>
+          <summary>{f.q}</summary>
+          <p>{f.a}</p>
+        </details>
+      ))}
+    </section>
+
+    <p class="note">요금은 {month}에 각 매장이 공개한 정보를 기준으로 정리했어요. 시간대·인원에 따라 달라질 수 있으니 예약 화면에서 최종 금액을 확인하세요. 바뀐 정보가 있다면 <a href={link('/contact/')}>알려 주세요</a>.</p>
+  </div>
+</Base>
+
+<style>
+  .intro { font-size: 17px; max-width: 70ch; margin-bottom: 22px; }
+  .summary .cols { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 240px), 1fr)); gap: 12px 32px; }
+  .summary ol, .summary ul { padding-left: 20px; margin: 0; }
+  .summary li { margin-bottom: 6px; }
+</style>

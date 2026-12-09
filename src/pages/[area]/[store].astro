@@ -1,0 +1,150 @@
+---
+import { link } from '../../lib/paths';
+import Base from '../../layouts/Base.astro';
+import AdSlot from '../../components/AdSlot.astro';
+import { stores, storesIn, getArea, per30, fmtRange, won, ym, areaStats, josa, type Store } from '../../lib/data';
+import { SITE } from '../../config';
+
+export function getStaticPaths() {
+  return stores.map((s) => ({ params: { area: s.area, store: s.slug }, props: { s } }));
+}
+const { s } = Astro.props as { s: Store };
+const area = getArea(s.area);
+const wd = per30(s, 'weekday');
+const we = per30(s, 'weekend');
+const st = areaStats(storesIn(area.slug));
+const month = ym(s.checkedAt);
+const unitLabel = s.price ? (s.price.unitMinutes === 60 ? '1시간' : `${s.price.unitMinutes}분`) : '';
+
+const title = `${s.name} 요금·예약 안내 (${month})`;
+const description = s.price
+  ? `${s.name} 대관 요금은 평일 ${unitLabel} ${fmtRange(s.price.weekday)}, 주말·공휴일 ${fmtRange(s.price.weekend)}이에요. ${s.hours ? `운영시간 ${s.hours}. ` : ''}${area.name} 다른 무인키즈카페와 가격을 비교해 보세요.`
+  : `${s.name}의 위치, 운영시간, 예약 방법과 ${area.name} 다른 무인키즈카페 요금을 비교해 보세요.`;
+
+// 동네 평균과 비교 (평일 30분 최저가 기준)
+const diff = wd && st.avgWeekday ? wd[0] - st.avgWeekday : null;
+const others = storesIn(area.slug)
+  .filter((o) => o.slug !== s.slug)
+  .sort((a, b) => (per30(a, 'weekday')?.[0] ?? 9e9) - (per30(b, 'weekday')?.[0] ?? 9e9));
+
+const base = Astro.site!;
+const url = (p: string) => new URL(link(p), base).href;
+const prices = [wd?.[0], we?.[1]].filter(Boolean) as number[];
+const jsonld = [
+  {
+    '@context': 'https://schema.org', '@type': 'BreadcrumbList',
+    itemListElement: [
+      { '@type': 'ListItem', position: 1, name: '홈', item: url('/') },
+      { '@type': 'ListItem', position: 2, name: `${area.name} 무인키즈카페`, item: url(`/${area.slug}/`) },
+      { '@type': 'ListItem', position: 3, name: s.name, item: url(`/${area.slug}/${s.slug}/`) },
+    ],
+  },
+  {
+    '@context': 'https://schema.org', '@type': 'EntertainmentBusiness',
+    name: s.name,
+    url: url(`/${area.slug}/${s.slug}/`),
+    ...(s.address && { address: { '@type': 'PostalAddress', streetAddress: s.address, addressRegion: area.region, addressCountry: 'KR' } }),
+    ...(s.lat != null && { geo: { '@type': 'GeoCoordinates', latitude: s.lat, longitude: s.lng } }),
+    ...(s.phone && { telephone: s.phone }),
+    ...(prices.length && { priceRange: `₩${Math.min(...prices).toLocaleString('ko-KR')}~₩${Math.max(...prices).toLocaleString('ko-KR')} (30분)` }),
+    ...(s.open24 && { openingHours: 'Mo-Su 00:00-24:00' }),
+  },
+];
+const mailSubject = encodeURIComponent(`[정보 수정] ${s.name}`);
+---
+<Base title={title} description={description} jsonld={jsonld}>
+  <div class="wrap section">
+    <nav class="crumbs" aria-label="위치"><a href={link('/')}>홈</a> › <a href={link(`/${area.slug}/`)}>{area.name}</a> › {s.name}</nav>
+    <h1>{s.name} 요금·예약 안내</h1>
+    <p class="muted">{area.region} {s.dong} · {month} 확인</p>
+
+    <div class="top">
+      <section class="pricebox" aria-label="요금">
+        <h2>대관 요금</h2>
+        {s.price ? (
+          <table>
+            <thead><tr><th>구분</th><th class="num">{unitLabel} 요금</th>{s.price.unitMinutes !== 30 && <th class="num">30분 환산</th>}</tr></thead>
+            <tbody>
+              <tr><td>평일</td><td class="num price wd">{fmtRange(s.price.weekday)}</td>{s.price.unitMinutes !== 30 && <td class="num">{fmtRange(wd)}</td>}</tr>
+              <tr><td>주말·공휴일</td><td class="num price we">{fmtRange(s.price.weekend)}</td>{s.price.unitMinutes !== 30 && <td class="num">{fmtRange(we)}</td>}</tr>
+            </tbody>
+          </table>
+        ) : (
+          <p>공개된 요금을 아직 찾지 못했어요. 매장 예약 화면에서 확인해 주세요.</p>
+        )}
+        {diff !== null && (
+          <p class="cmp">
+            {area.name} 평균(평일 30분 {won(st.avgWeekday)})보다
+            {diff === 0 ? ' 같아요.' : diff < 0 ? <> <strong class="wd">{won(-diff)} 저렴</strong>해요.</> : <> <strong class="we">{won(diff)} 비싸</strong>요.</>}
+          </p>
+        )}
+        {wd && <p class="note">2시간 이용 시 평일 약 {won(wd[0] * 4)}, 주말 약 {won(we![0] * 4)}부터예요.</p>}
+      </section>
+
+      <section class="info" aria-label="매장 정보">
+        <h2>매장 정보</h2>
+        <dl>
+          <dt>주소</dt><dd>{s.address || '확인 중'}</dd>
+          <dt>운영시간</dt><dd>{s.hours || '확인 중'}</dd>
+          <dt>예약</dt><dd>{s.booking}</dd>
+          {s.phone && <><dt>전화</dt><dd>{s.phone}</dd></>}
+        </dl>
+        <div class="tags">{s.features.map((f) => <span class="tag">{f}</span>)}</div>
+        {s.lat != null && <div class="minimap" data-minimap data-lat={s.lat} data-lng={s.lng} data-name={s.name} data-wd={wd?.[0] ?? ''}></div>}
+      </section>
+    </div>
+
+    <AdSlot slot={import.meta.env.PUBLIC_ADSENSE_SLOT_DETAIL} />
+
+    <section class="section">
+      <h2>{area.name}의 다른 무인키즈카페</h2>
+      <table class="others">
+        <thead><tr><th>매장</th><th class="num">평일 30분</th><th class="num">주말 30분</th></tr></thead>
+        <tbody>
+          {others.map((o) => (
+            <tr>
+              <td><a href={link(`/${area.slug}/${o.slug}/`)}>{o.name}</a><br /><span class="note">{o.dong}</span></td>
+              {o.price ? <>
+                <td class="num price wd">{fmtRange(per30(o, 'weekday'))}</td>
+                <td class="num price we">{fmtRange(per30(o, 'weekend'))}</td>
+              </> : <td class="num muted" colspan="2">요금 확인 필요</td>}
+            </tr>
+          ))}
+        </tbody>
+      </table>
+      <p><a class="btn" href={link(`/${area.slug}/`)}>{area.name} 지도에서 전체 보기</a></p>
+    </section>
+
+    <section class="src">
+      <p class="note">
+        출처: {s.sources.length ? s.sources.map((x, i) => <>{i > 0 && ', '}<a href={x.url} rel="nofollow noopener" target="_blank">{x.label}</a></>) : '매장 공개 정보'} · {s.checkedAt} 확인.
+        {josa(s.name, '은', '는')} 이 사이트와 관계없는 매장이에요. 요금이 바뀌었다면 <a href={`mailto:${SITE.contactEmail}?subject=${mailSubject}`}>정보 수정 요청</a>({SITE.contactEmail})을 보내 주세요.
+      </p>
+    </section>
+  </div>
+</Base>
+
+<script>
+  import { createMap } from '../../scripts/map';
+  const el = document.querySelector<HTMLElement>('[data-minimap]');
+  if (el) {
+    const lat = Number(el.dataset.lat), lng = Number(el.dataset.lng);
+    createMap(el, [lat, lng], 15).then((m) => {
+      const v = Number(el.dataset.wd);
+      m.setPins([{ id: 'x', name: el.dataset.name || '', lat, lng, wd: v ? [v, v] : null, we: null, url: '' }], 'wd', () => {});
+      m.fit([{ id: 'x', name: '', lat, lng, wd: null, we: null, url: '' }]);
+    });
+  }
+</script>
+
+<style>
+  .top { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 24px; margin-top: 20px; }
+  .pricebox, .info { background: var(--panel); border-radius: var(--radius); padding: 20px; }
+  .pricebox td.num { font-size: 18px; }
+  .cmp { margin-top: 14px; }
+  dl { display: grid; grid-template-columns: 5em minmax(0, 1fr); gap: 8px 12px; margin: 0 0 12px; }
+  dt { color: var(--mute); } dd { margin: 0; }
+  .minimap { height: 220px; border-radius: 12px; overflow: hidden; margin-top: 8px; }
+  .others td.num { white-space: nowrap; }
+  @media (max-width: 760px) { .top { grid-template-columns: minmax(0, 1fr); } }
+</style>

@@ -1,0 +1,19 @@
+{
+  "name": "kidsroom-map",
+  "type": "module",
+  "version": "0.1.0",
+  "private": true,
+  "scripts": {
+    "dev": "astro dev",
+    "build": "astro build",
+    "preview": "astro preview"
+  },
+  "dependencies": {
+    "astro": "5.18.2",
+    "@astrojs/sitemap": "3.6.0",
+    "leaflet": "1.9.4"
+  },
+  "engines": {
+    "node": ">=18.20.8"
+  }
+}

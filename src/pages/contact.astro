@@ -1,0 +1,30 @@
+---
+import { link } from '../lib/paths';
+import Base from '../layouts/Base.astro';
+import { SITE } from '../config';
+const mail = (subject: string) => `mailto:${SITE.contactEmail}?subject=${encodeURIComponent(subject)}`;
+---
+<Base title="문의·정보 수정 요청" description={`${SITE.name}에 요금 정보 수정, 동네 추가, 매장 등록을 요청하는 방법을 안내해요.`}>
+  <article class="wrap section prose">
+    <h1>문의·정보 수정 요청</h1>
+    <p>아래 이메일로 보내 주시면 확인 후 반영해요. 메일 앱이 열리지 않으면 주소를 복사해서 보내 주세요.</p>
+    <p class="mailbox"><strong>{SITE.contactEmail}</strong></p>
+    <div class="opts">
+      <a class="btn" href={mail('[정보 수정] 매장 이름')}>요금·정보 수정 요청</a>
+      <a class="btn" href={mail('[동네 추가] 동네 이름')}>우리 동네 추가 요청</a>
+      <a class="btn" href={mail('[매장 등록] 매장 이름')}>매장 사장님 등록·수정 문의</a>
+    </div>
+    <h2>보내 주시면 좋은 내용</h2>
+    <ul>
+      <li>매장 이름과 지점명</li>
+      <li>바뀐 요금(평일·주말, 시간 단위)과 확인한 날짜</li>
+      <li>요금표 사진이나 예약 페이지 주소</li>
+    </ul>
+    <p class="note">보내 주신 이메일 주소는 답장에만 쓰고, 처리가 끝나면 삭제해요. 자세한 내용은 <a href={link('/privacy/')}>개인정보처리방침</a>을 확인하세요.</p>
+  </article>
+</Base>
+<style>
+  .prose { max-width: 760px; }
+  .mailbox { font-size: 20px; padding: 14px 18px; background: var(--panel); border-radius: 12px; display: inline-block; user-select: all; }
+  .opts { display: flex; flex-wrap: wrap; gap: 8px; margin: 12px 0 24px; }
+</style>

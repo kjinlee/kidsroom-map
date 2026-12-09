@@ -1,0 +1,13 @@
+---
+// 애드센스 광고 자리. .env 에 PUBLIC_ADSENSE_CLIENT 와 슬롯 ID 를 넣으면 광고가 나옵니다.
+// 값이 없으면 아무것도 그리지 않습니다 (승인 전 빈 박스로 페이지가 어색해지지 않게).
+interface Props { slot?: string }
+const client = import.meta.env.PUBLIC_ADSENSE_CLIENT;
+const { slot } = Astro.props;
+---
+{client && slot && (
+  <div class="ad" aria-label="광고">
+    <ins class="adsbygoogle" style="display:block" data-ad-client={client} data-ad-slot={slot} data-ad-format="auto" data-full-width-responsive="true"></ins>
+    <script is:inline>(window.adsbygoogle = window.adsbygoogle || []).push({});</script>
+  </div>
+)}

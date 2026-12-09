@@ -1,0 +1,46 @@
+---
+import Base from '../layouts/Base.astro';
+import { SITE } from '../config';
+---
+<Base title="개인정보처리방침" description={`${SITE.name}의 개인정보처리방침: 수집하는 정보, 쿠키와 광고, 문의 방법을 안내해요.`}>
+  <article class="wrap section prose">
+    <h1>개인정보처리방침</h1>
+    <p>{SITE.operator}(이하 '운영자')는 {SITE.name}(이하 '사이트')를 이용하는 분들의 개인정보를 소중히 여기며, 「개인정보 보호법」 등 관련 법령을 지켜요.</p>
+
+    <h2>1. 수집하는 정보</h2>
+    <p>사이트는 회원가입이 없으며, 이용자가 직접 입력하는 개인정보를 수집하지 않아요. 다만 다음 정보가 생기거나 처리될 수 있어요.</p>
+    <ul>
+      <li>문의 메일을 보내실 때: 이메일 주소, 메일 내용 (답장 목적으로만 사용)</li>
+      <li>사이트 이용 시 자동으로 생성되는 정보: 접속 기록, 브라우저 종류, 쿠키 (아래 3·4항 참고)</li>
+      <li>이용 편의를 위해 브라우저에 저장하는 설정값(평일·주말 선택, 정렬 방식)은 이용자 기기에만 저장되고 운영자에게 전송되지 않아요.</li>
+    </ul>
+
+    <h2>2. 보유 및 파기</h2>
+    <p>문의 메일은 처리 완료 후 지체 없이 삭제해요. 법령에 따라 보관해야 하는 경우에는 해당 기간 동안만 보관해요.</p>
+
+    <h2>3. 광고와 쿠키</h2>
+    <p>사이트는 Google 애드센스 광고를 게재할 수 있어요. Google을 포함한 제3자 광고 사업자는 쿠키를 사용해 이용자가 이 사이트나 다른 사이트를 방문한 기록을 바탕으로 광고를 보여줄 수 있어요.</p>
+    <ul>
+      <li>Google의 광고 쿠키 사용에 대한 안내: <a href="https://policies.google.com/technologies/ads?hl=ko" rel="noopener" target="_blank">Google 광고 정책</a></li>
+      <li>맞춤 광고를 원하지 않으시면 <a href="https://adssettings.google.com/" rel="noopener" target="_blank">Google 광고 설정</a>에서 해제할 수 있어요.</li>
+      <li>브라우저 설정에서 쿠키 저장을 거부할 수 있으며, 이 경우에도 사이트의 기본 기능은 이용할 수 있어요.</li>
+    </ul>
+
+    <h2>4. 방문 통계와 지도</h2>
+    <p>사이트 개선을 위해 검색엔진 도구(Google Search Console, 네이버 서치어드바이저)의 통계를 참고해요. 지도는 OpenStreetMap 또는 카카오맵을 사용하며, 지도를 불러올 때 해당 서비스가 접속 정보를 처리할 수 있어요.</p>
+
+    <h2>5. 이용자의 권리</h2>
+    <p>운영자에게 보낸 문의 메일의 열람, 정정, 삭제를 언제든 요청할 수 있어요.</p>
+
+    <h2>6. 개인정보 보호책임자 및 문의</h2>
+    <p>책임자: {SITE.operator} · 이메일: {SITE.contactEmail}</p>
+
+    <h2>7. 시행일</h2>
+    <p>이 방침은 {SITE.privacyEffective}부터 적용돼요. 내용이 바뀌면 이 페이지에 공지해요.</p>
+  </article>
+</Base>
+<style>
+  .prose { max-width: 760px; }
+  .prose h2 { margin-top: 28px; }
+  .prose li { margin-bottom: 6px; }
+</style>

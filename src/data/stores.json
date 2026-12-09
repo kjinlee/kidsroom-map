@@ -1,0 +1,127 @@
+[
+  {
+    "slug": "roro-kidscafe",
+    "area": "dongtan",
+    "name": "로로키즈카페 동탄점",
+    "dong": "동탄역 · 여울공원 앞",
+    "address": "경기 화성시 동탄감배산로 143, 동탄역유림노르웨이숲 202동 213호",
+    "lat": 37.1985581,
+    "lng": 127.0894501,
+    "price": { "unitMinutes": 30, "weekday": [14000, 17000], "weekend": [18000, 22000] },
+    "hours": "24시간",
+    "open24": true,
+    "booking": "100% 예약제 · 30분 단위",
+    "partyOk": true,
+    "parkingFree": false,
+    "water": false,
+    "features": ["인원 추가요금 없음", "파티용품·포토존", "배달음식 반입 가능", "대형 정글짐·트램펄린"],
+    "sources": [
+      { "label": "맘맘", "url": "https://mom-mom.net/travel/places/65936231b48147c080a9819f" }
+    ],
+    "checkedAt": "2026-12-09"
+  },
+  {
+    "slug": "kkureogi-dongtanyeok",
+    "area": "dongtan",
+    "name": "꾸러기 무인키즈카페 동탄역점",
+    "dong": "동탄역 인근",
+    "address": "",
+    "lat": null,
+    "lng": null,
+    "price": { "unitMinutes": 30, "weekday": [17000, 17000], "weekend": [22000, 22000] },
+    "hours": "",
+    "open24": false,
+    "booking": "대관 전용 · 사전 예약",
+    "partyOk": true,
+    "parkingFree": false,
+    "water": false,
+    "features": ["인원 제한 없음", "생일파티·가족모임"],
+    "sources": [
+      { "label": "맘맘", "url": "https://mom-mom.net/travel/places/63da1c0f4a80bbbaf64c02ac" }
+    ],
+    "checkedAt": "2026-12-09"
+  },
+  {
+    "slug": "honey-mountain",
+    "area": "dongtan",
+    "name": "허니마운틴 무인키즈룸 동탄점",
+    "dong": "영천동",
+    "address": "경기 화성시 동탄영천로 81-5, 4층 408·409호",
+    "lat": 37.2095706,
+    "lng": 127.1026389,
+    "price": { "unitMinutes": 30, "weekday": [20000, 20000], "weekend": [25000, 25000] },
+    "hours": "09:00~24:00",
+    "open24": false,
+    "booking": "네이버 예약 · 사전 예약 필수",
+    "partyOk": true,
+    "parkingFree": false,
+    "water": false,
+    "features": ["집라인", "대형 트램펄린", "볼풀·낚시놀이", "농구대·축구존"],
+    "sources": [
+      { "label": "맘맘", "url": "https://mom-mom.net/travel/places/676d27c87407464ebfdb8339" }
+    ],
+    "checkedAt": "2026-12-09"
+  },
+  {
+    "slug": "kkuljam-bansong",
+    "area": "dongtan",
+    "name": "꿀잼키즈룸 동탄반송점",
+    "dong": "반송동",
+    "address": "경기 화성시 메타폴리스로 54, 동탄파라곤II 206호",
+    "lat": 37.2017329,
+    "lng": 127.0732804,
+    "price": null,
+    "hours": "09:00~23:30",
+    "open24": false,
+    "booking": "예약제",
+    "partyOk": false,
+    "parkingFree": false,
+    "water": false,
+    "features": ["프랜차이즈 무인 키즈룸", "2024년 5월 오픈"],
+    "sources": [],
+    "checkedAt": "2026-12-09"
+  },
+  {
+    "slug": "samdungine-waterroom",
+    "area": "dongtan",
+    "name": "삼둥이네 무인키즈카페·워터룸 동탄점",
+    "dong": "동탄",
+    "address": "",
+    "lat": null,
+    "lng": null,
+    "price": { "unitMinutes": 30, "weekday": [21000, 22000], "weekend": [28000, 28000] },
+    "hours": "1부 9:00 · 2부 13:30 · 3부 18:00",
+    "open24": false,
+    "booking": "타임제(1회 4시간) · 월별 변동",
+    "partyOk": false,
+    "parkingFree": false,
+    "water": true,
+    "features": ["워터풀", "정글짐"],
+    "sources": [
+      { "label": "맘맘", "url": "https://mom-mom.net/travel/places/64c9ad2a5765bdf90e97e865" }
+    ],
+    "checkedAt": "2026-12-09"
+  },
+  {
+    "slug": "yoon916",
+    "area": "dongtan",
+    "name": "동탄키즈룸앤파티룸 윤916",
+    "dong": "동탄순환대로",
+    "address": "경기 화성시 동탄구 동탄순환대로1길 11, A동 1506호",
+    "lat": null,
+    "lng": null,
+    "price": { "unitMinutes": 60, "weekday": [25000, 25000], "weekend": [30000, 30000] },
+    "hours": "24시간",
+    "open24": true,
+    "booking": "네이버 예약 · 1시간 단위 · 야간·올나잇 대관",
+    "partyOk": true,
+    "parkingFree": true,
+    "water": false,
+    "features": ["집라인·클라이밍", "캠핑 텐트 복층", "샤워시설", "차량 2대 5시간 무료 주차"],
+    "phone": "0507-1336-2768",
+    "sources": [
+      { "label": "맘맘", "url": "https://mom-mom.net/travel/places/6b0cd207b7dfb4ad5a69266c" }
+    ],
+    "checkedAt": "2026-12-09"
+  }
+]

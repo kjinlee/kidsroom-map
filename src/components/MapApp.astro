@@ -47,6 +47,7 @@ const quick = [['park', '무료 주차'], ['open24', '24시간'], ['party', '단
 
   <div class="mctl">
     <ThemePicker variant="float" />
+    <button type="button" class="fbtn flist" data-open-list aria-label="목록 보기"><Fragment set:html={ICON.list} /><span>목록</span></button>
     <button type="button" class="fbtn" data-locate aria-label="내 위치로 이동"><Fragment set:html={ICON.locate} /></button>
   </div>
   <div class="mnote" data-mnote>평일 · 30분 기준 가격</div>
@@ -425,6 +426,7 @@ const quick = [['park', '무료 주차'], ['open24', '24시간'], ['party', '단
       save();
     }
     $('[data-to-map]').addEventListener('click', () => setMode('map'));
+    $('[data-open-list]').addEventListener('click', () => { select(null, false); setMode('list'); });
 
     // ---------- 필터 ----------
     function resetFilters() { st.f.clear(); st.cap = 0; pinKey = ''; refresh(); }
@@ -522,6 +524,8 @@ const quick = [['park', '무료 주차'], ['open24', '24시간'], ['party', '단
   /* 지도 위 컨트롤 */
   .mctl { position: absolute; right: 12px; bottom: 112px; z-index: 1002; display: flex; flex-direction: column; gap: 8px; }
   .fbtn { width: 44px; height: 44px; border-radius: 10px; border: 0; background: var(--bg); display: grid; place-items: center; box-shadow: var(--shadow-float); cursor: pointer; color: var(--ink); }
+  .flist { display: none; }
+  .has-sel .flist { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px; font-size: 10px; font-weight: 700; height: 52px; }
   .mnote { position: absolute; left: 12px; bottom: 112px; z-index: 1002; background: rgba(255, 255, 255, 0.94); border-radius: 6px; padding: 4px 8px; font-size: 12px; color: var(--sub); box-shadow: 0 1px 3px rgba(25, 26, 32, 0.1); }
   .has-sel .mctl { bottom: 252px; }
   .has-sel .mnote { bottom: 252px; }
@@ -627,6 +631,7 @@ const quick = [['park', '무료 주차'], ['open24', '24시간'], ['party', '단
     .mapp[data-mode="list"] .mnote { display: block; }
     .mapp[data-mode="list"] .cards:not([hidden]) { display: flex; }
     .sumbar, .tomap, .mapp[data-mode="list"] .sumbar { display: none; }
+    .flist, .has-sel .flist { display: none; }
     .mctl, .has-sel .mctl { bottom: 96px; right: 16px; }
     .mnote, .has-sel .mnote { left: 416px; bottom: 24px; }
     .cards { left: 400px; right: auto; bottom: 48px; padding: 4px 16px; max-width: calc(100vw - 480px); }

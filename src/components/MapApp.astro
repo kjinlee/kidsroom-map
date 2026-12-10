@@ -22,6 +22,12 @@ const st = areaStats(stores);
 const sorted = byTotal(stores);
 const minId = st.cheapest?.s.slug;
 const minV = st.cheapest?.v;
+// 상단 탭과 분류. 장소가 있는 분류만 드롭다운에 보여 주고, 분류가 하나도 없는 탭은 '준비 중'.
+// 새 분류(실내 놀이터 · 장난감 도서관 · 문화센터 · 수유실 등)는 데이터가 생기면 여기에 추가.
+const TABS = [
+  { name: '놀거리', cats: [{ name: '키즈카페', count: stores.length }].filter((c) => c.count > 0) },
+  { name: '편의시설', cats: [] as { name: string; count: number }[] },
+];
 ---
 <div class="mapp" data-app data-mode="map" data-center={JSON.stringify(center)} data-zoom={zoom} data-area={area?.slug ?? 'all'} data-area-name={areaName}>
   <div class="map" data-map role="region" aria-label={mapLabel}></div>
@@ -32,18 +38,21 @@ const minV = st.cheapest?.v;
       <button type="button" class="sq" data-open-search><Fragment set:html={ICON.search} /><span>{area ? `${areaName} 검색` : '동네 검색'}</span></button>
       <button type="button" class="savedb" data-saved-only aria-pressed="false" aria-label="저장한 곳만 보기"><Fragment set:html={ICON.heart} /><span class="scnt num" data-saved-count hidden></span></button>
     </div>
-    <div class="chips" role="toolbar" aria-label="분류">
+    <div class="tabs" role="tablist" aria-label="보기">
+      {TABS.map((t, i) => (
+        <button type="button" role="tab" class="tab" aria-selected={i === 0 ? 'true' : 'false'} disabled={!t.cats.length} data-tab={t.name}>{t.name}{!t.cats.length && <small>준비 중</small>}</button>
+      ))}
+    </div>
+    <div class="chips" role="toolbar" aria-label="분류 · 조건">
       <div class="dd">
-        <button type="button" class="chip ddb" data-dd aria-haspopup="menu" aria-expanded="false">놀거리<Fragment set:html={ICON.chevDown} /></button>
+        <button type="button" class="ddb" data-dd aria-haspopup="menu" aria-expanded="false"><span data-cat-label>{TABS[0].cats[0].name}</span><Fragment set:html={ICON.chevDown} /></button>
         <div class="ddm" data-ddm role="menu" hidden>
-          <button type="button" role="menuitemradio" aria-checked="true"><b>놀거리</b><small>키즈카페 · 실내 · 공원 · 도서관</small><Fragment set:html={ICON.check} /></button>
-          <button type="button" role="menuitemradio" aria-checked="false" disabled><b>편의시설</b><small>수유실 · 유아의자 · 기저귀대 · 준비 중</small></button>
+          {TABS[0].cats.map((c, i) => (
+            <button type="button" role="menuitemradio" aria-checked={i === 0 ? 'true' : 'false'} data-cat={c.name}><b>{c.name}</b><small class="num">{c.count}</small><Fragment set:html={ICON.check} /></button>
+          ))}
         </div>
       </div>
       <span class="vdiv" aria-hidden="true"></span>
-      <button type="button" class="chip" aria-pressed="true">키즈카페</button>
-    </div>
-    <div class="chips c2" role="toolbar" aria-label="비교 조건">
       <button type="button" class="chip cchip num" data-open-cond aria-haspopup="dialog"><span data-cond-label>아이 1 · 보호자 1 · 2시간</span><Fragment set:html={ICON.chevDown} /></button>
       <div class="seg dayseg" role="group" aria-label="요일">
         <button type="button" data-day="wd" aria-pressed="true">평일</button>
@@ -500,7 +509,13 @@ const minV = st.cheapest?.v;
     const closeDd = () => { ddm.hidden = true; dd.setAttribute('aria-expanded', 'false'); };
     dd.addEventListener('click', (e) => { e.stopPropagation(); const open = ddm.hidden; ddm.hidden = !open; dd.setAttribute('aria-expanded', String(open)); });
     document.addEventListener('click', (e) => { if (!ddm.hidden && !(e.target as HTMLElement).closest('.dd')) closeDd(); });
-    ddm.querySelectorAll('button:not([disabled])').forEach((b) => b.addEventListener('click', closeDd));
+    ddm.querySelectorAll<HTMLButtonElement>('[data-cat]').forEach((b) => b.addEventListener('click', () => {
+      ddm.querySelectorAll('[data-cat]').forEach((o) => o.setAttribute('aria-checked', String(o === b)));
+      $('[data-cat-label]').textContent = b.dataset.cat!;
+      closeDd();
+    }));
+    // 드롭다운 위치: 버튼 바로 아래 (가로 스크롤 줄 밖으로 띄우기 위해 fixed)
+    dd.addEventListener('click', () => { const r = dd.getBoundingClientRect(); ddm.style.left = r.left + 'px'; ddm.style.top = r.bottom + 'px'; });
 
     // ---------- 요일 ----------
     root.querySelectorAll<HTMLButtonElement>('.dayseg [data-day]').forEach((b) => b.addEventListener('click', () => {
@@ -639,9 +654,14 @@ const minV = st.cheapest?.v;
   .map { position: absolute; inset: 0; z-index: 0; background: var(--map-bg); }
 
   /* 위: 검색창 + 칩 */
-  .otop { position: absolute; top: 0; left: 0; right: 0; z-index: 1003; padding: max(12px, env(safe-area-inset-top)) 12px 0; pointer-events: none; }
+  .otop { position: absolute; top: 0; left: 0; right: 0; z-index: 1003; pointer-events: none; }
   .otop > * { pointer-events: auto; }
-  .topbar { height: 48px; display: flex; align-items: center; background: var(--bg); border-radius: var(--radius); box-shadow: var(--shadow-float); }
+  .topbar { height: 56px; display: flex; align-items: center; background: var(--bg); padding: env(safe-area-inset-top) 4px 0 0; box-sizing: content-box; }
+  .tabs { display: flex; background: var(--bg); border-bottom: 1px solid var(--line); }
+  .tab { flex: 1; height: 44px; border: 0; border-bottom: 3px solid transparent; background: none; font: inherit; font-size: 16px; font-weight: 500; color: var(--faint); cursor: pointer; display: flex; align-items: center; justify-content: center; gap: 4px; }
+  .tab[aria-selected="true"] { color: var(--ink); font-weight: 800; border-bottom-color: var(--ink); }
+  .tab:disabled { cursor: default; color: var(--line-3); }
+  .tab small { font-size: 11px; font-weight: 600; color: var(--faint); background: var(--neutral); padding: 1px 5px; border-radius: 4px; }
   .brand { flex: none; display: flex; align-items: center; gap: 6px; height: 48px; padding: 0 10px 0 12px; text-decoration: none; color: var(--ink); font-size: 15px; font-weight: 800; letter-spacing: -0.03em; white-space: nowrap; }
   .sq { flex: 1; min-width: 0; display: flex; align-items: center; gap: 8px; height: 36px; margin: 0 2px; padding: 0 12px; border: 0; border-radius: 18px; background: var(--neutral); font-size: 15px; color: var(--faint); cursor: pointer; text-align: left; white-space: nowrap; overflow: hidden; }
   .savedb { position: relative; flex: none; width: 44px; height: 44px; display: grid; place-items: center; border: 0; background: none; color: var(--ink-3); cursor: pointer; }
@@ -653,19 +673,21 @@ const minV = st.cheapest?.v;
   .dayseg button[aria-pressed="true"] { background: var(--ink); color: #fff; box-shadow: none; }
   .sq :global(svg) { flex: none; color: var(--ink); }
   .sq span { overflow: hidden; text-overflow: ellipsis; }
-  .chips { display: flex; align-items: center; gap: 6px; overflow-x: auto; padding: 8px 0 0; scrollbar-width: none; }
-  .chips.c2 { padding: 8px 0 10px; }
+  .chips { display: flex; align-items: center; gap: 6px; overflow-x: auto; padding: 10px 12px; scrollbar-width: none; }
   .chips :global(svg) { flex: none; }
   .dd { position: relative; flex: none; }
-  .ddb { gap: 2px; padding: 0 8px 0 12px; background: var(--bg); border: 1.5px solid var(--ink); color: var(--ink); font-weight: 700; }
-  .ddm { position: fixed; z-index: 3000; margin-top: 6px; width: 240px; background: var(--bg); border: 1px solid var(--line); border-radius: 12px; box-shadow: 0 6px 20px rgba(0, 0, 0, 0.18); overflow: hidden; }
+  .ddb { height: 34px; display: inline-flex; align-items: center; gap: 2px; padding: 0 8px 0 12px; border: 0; border-radius: 17px; background: var(--ink); color: #fff; font: inherit; font-size: 14px; font-weight: 700; cursor: pointer; box-shadow: 0 1px 4px rgba(0, 0, 0, 0.18); white-space: nowrap; }
+  .ddm { position: fixed; z-index: 3000; margin-top: 8px; width: 240px; background: var(--bg); border: 1px solid var(--line); border-radius: 12px; box-shadow: 0 6px 20px rgba(0, 0, 0, 0.18); overflow: hidden; }
   .ddm[hidden] { display: none; }
   .ddm button { width: 100%; display: grid; grid-template-columns: 1fr auto; align-items: center; text-align: left; gap: 2px 8px; padding: 12px 14px; border: 0; background: none; font: inherit; cursor: pointer; color: var(--ink); }
   .ddm button + button { border-top: 1px solid var(--line-2); }
   .ddm button[aria-checked="true"] { background: var(--surface); }
-  .ddm b { font-size: 15px; }
-  .ddm small { grid-column: 1; font-size: 12px; color: var(--sub); }
-  .ddm :global(svg) { grid-row: 1 / span 2; grid-column: 2; }
+  .ddm button { grid-template-columns: 1fr auto 18px; }
+  .ddm b { font-size: 15px; font-weight: 500; }
+  .ddm button[aria-checked="true"] b { font-weight: 700; }
+  .ddm small { font-size: 13px; color: var(--faint); }
+  .ddm :global(svg) { visibility: hidden; }
+  .ddm button[aria-checked="true"] :global(svg) { visibility: visible; }
   .ddm button:disabled { cursor: default; }
   .ddm button:disabled b { color: var(--faint); }
   .vdiv { flex: none; width: 1px; height: 20px; background: var(--line-3); }
@@ -720,6 +742,7 @@ const minV = st.cheapest?.v;
   .mapp[data-mode="list"] .grab { visibility: hidden; height: 4px; padding: 0; }
   .otop { transition: background-color .2s; }
   .mapp[data-mode="list"] .otop { background: var(--bg); box-shadow: 0 1px 0 var(--line-2); }
+  .mapp[data-mode="list"] .ddb { box-shadow: none; }
   .mapp[data-mode="list"] .topbar { box-shadow: none; }
   .mapp[data-mode="list"] .dayseg { box-shadow: none; }
   .mapp[data-mode="list"] .chips .chip { box-shadow: none; }
@@ -791,7 +814,8 @@ const minV = st.cheapest?.v;
   /* PC: 왼쪽 목록 + 오른쪽 지도 */
   @media (min-width: 900px) {
     .map { left: 400px; }
-    .otop { right: auto; width: 400px; padding: 16px 16px 0; background: var(--bg); }
+    .otop { right: auto; width: 400px; background: var(--bg); border-right: 1px solid var(--line); }
+    .ddb { box-shadow: none; }
     .topbar { box-shadow: none; }
     .chips .chip, .dayseg { box-shadow: none; }
     .panel, .has-sel .panel, .mapp[data-mode="list"] .panel { top: var(--top, 150px); bottom: 0; right: auto; width: 400px; height: auto; transform: none; border-radius: 0; box-shadow: none; overflow-y: auto; cursor: auto; border-right: 1px solid var(--line); padding-bottom: 24px; display: block; }

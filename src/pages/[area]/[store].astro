@@ -4,6 +4,7 @@ import Base from '../../layouts/Base.astro';
 import AdSlot from '../../components/AdSlot.astro';
 import { stores, storesIn, getArea, per30, fmtRange, won, num, ym, areaStats, josa, weekdayRank, metaOf, type Store } from '../../lib/data';
 import { ICON } from '../../lib/icons';
+import RouteSheet from '../../components/RouteSheet.astro';
 import Item from '../../components/StoreItem.astro';
 import { SITE } from '../../config';
 
@@ -89,9 +90,10 @@ const hasBar = !!(s.bookingUrl || s.phone);
     )}
 
     <div class="acts">
+      <button type="button" class="act" data-save={s.slug} aria-pressed="false" aria-label="저장"><span><Fragment set:html={ICON.heart} /></span>저장</button>
       {s.phone && <a class="act" href={`tel:${s.phone}`}><span><Fragment set:html={ICON.phoneL} /></span>전화</a>}
       {s.bookingUrl && <a class="act" href={s.bookingUrl} target="_blank" rel="noopener nofollow"><span><Fragment set:html={ICON.cal} /></span>예약</a>}
-      <a class="act" href={routeUrl} target="_blank" rel="noopener"><span><Fragment set:html={ICON.route} /></span>길찾기</a>
+      <button type="button" class="act" data-route data-name={s.name} data-lat={s.lat ?? ''} data-lng={s.lng ?? ''} data-addr={s.address}><span><Fragment set:html={ICON.nav} /></span>길찾기</button>
       <button type="button" class="act" data-share><span><Fragment set:html={ICON.share} /></span>공유</button>
     </div>
 
@@ -156,10 +158,13 @@ const hasBar = !!(s.bookingUrl || s.phone);
     </div>
   )}
   <p class="toast" data-toast role="status" hidden></p>
+  <RouteSheet />
 </Base>
 
 <script>
   import { createMap } from '../../scripts/map';
+  import { bindSaves } from '../../scripts/places';
+  bindSaves();
   const toast = document.querySelector<HTMLElement>('[data-toast]')!;
   const say = (t: string) => { toast.textContent = t; toast.hidden = false; setTimeout(() => (toast.hidden = true), 1800); };
 
@@ -214,6 +219,8 @@ const hasBar = !!(s.bookingUrl || s.phone);
   .acts { display: flex; padding: 12px 8px 14px; border-bottom: 8px solid var(--neutral); }
   .act { flex: 1; display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 6px 0; border: 0; background: none; font-size: 13px; color: var(--ink-2); text-decoration: none; cursor: pointer; }
   .act span { width: 44px; height: 44px; border-radius: 22px; background: var(--neutral); display: grid; place-items: center; color: var(--ink-2); }
+  .act[aria-pressed="true"] span { color: var(--low); }
+  .act[aria-pressed="true"] span :global(path) { fill: currentColor; }
 
   .blk { padding: 20px 20px; border-bottom: 8px solid var(--neutral); }
   .blk h2 { font-size: 17px; font-weight: 700; margin: 0 0 12px; }

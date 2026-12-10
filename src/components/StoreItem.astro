@@ -1,57 +1,78 @@
 ---
-// 목록 한 줄 (시안 v6): 매장명+지점 / 위치 | 영업 | 시설 / 평일 가격 + 최저 + 주말 가격 / (사진이 있으면) 오른쪽 썸네일
-// 요일·최저·정렬은 브라우저 스크립트가 다시 채웁니다. 서버 기본값(평일)은 검색엔진과 스크립트가 꺼진 환경용.
+// 목록 한 줄 (시안 v7 C안)
+// 매장명+지점 · 하트(저장) / 평일 가격 + 최저 · 주말 가격 / 거리 · 동네 · 영업 상태 / 시설 칩 / (사진) / 전화 · 길찾기
+// 요일·최저·정렬·거리·영업 상태는 브라우저 스크립트가 다시 채웁니다. 서버 기본값은 검색엔진과 스크립트가 꺼진 환경용.
 import { link } from '../lib/paths';
-import { type Store, per30, num, metaOf } from '../lib/data';
+import { ICON } from '../lib/icons';
+import { type Store, per30, num, place, chipsOf } from '../lib/data';
 interface Props { s: Store; low?: boolean }
 const { s, low = false } = Astro.props;
 const wd = per30(s, 'weekday');
 const we = per30(s, 'weekend');
 const flags = [s.open24 && 'open24', s.partyOk && 'party', s.parkingFree && 'park', s.water && 'water'].filter(Boolean).join(' ');
 const tilde = (r: [number, number] | null) => (r && r[0] !== r[1] ? '~' : '');
-const meta = metaOf(s);
-const photo = s.photos?.[0];
+const chips = chipsOf(s);
+const hoursLabel = s.open24 ? '24시간 영업' : s.hoursShort;
+const photos = s.photos ?? [];
 ---
-<li class="item" data-id={s.slug} data-flags={flags} data-wd={wd?.[0] ?? ''} data-we={we?.[0] ?? ''} data-wdt={tilde(wd)} data-wet={tilde(we)} data-name={s.brand} data-geo={s.lat != null ? '1' : ''}>
-  <a href={link(`/${s.area}/${s.slug}/`)}>
-    <span class="body">
-      <span class="nm"><strong>{s.brand}</strong><span>{s.branch}</span></span>
-      <span class="meta">{meta.map((t, i) => <>{i > 0 && <i aria-hidden="true">|</i>}{t}</>)}</span>
-      {wd ? (
-        <span class="pr num">
-          <span class="pl" data-pl>평일 30분</span>
-          <b data-p1>{num(wd[0])}원{tilde(wd)}</b>
-          <span class="low" hidden={!low}>최저</span>
-          <span class="p2" data-p2>주말 {num(we![0])}원{tilde(we)}</span>
-        </span>
-      ) : (
-        <span class="pr unk">요금 정보 없음</span>
-      )}
-    </span>
-    {photo ? (
-      <img class="th" src={photo.src} alt={photo.alt} width="72" height="72" loading="lazy" decoding="async" />
+<li class="item" data-id={s.slug} data-flags={flags} data-wd={wd?.[0] ?? ''} data-we={we?.[0] ?? ''} data-wdt={tilde(wd)} data-wet={tilde(we)} data-name={s.brand} data-geo={s.lat != null ? '1' : ''} data-lat={s.lat ?? ''} data-lng={s.lng ?? ''}>
+  <a class="main" href={link(`/${s.area}/${s.slug}/`)}>
+    <span class="nm"><strong>{s.brand}</strong><span>{s.branch}</span></span>
+    {wd ? (
+      <span class="pr num">
+        <span class="pl" data-pl>평일 30분</span>
+        <b data-p1>{num(wd[0])}원{tilde(wd)}</b>
+        <span class="low" hidden={!low}>최저</span>
+        <span class="p2" data-p2>· 주말 {num(we![0])}원{tilde(we)}</span>
+      </span>
     ) : (
-      <span class="th none" aria-hidden="true"><svg width="20" height="20" viewBox="0 0 20 20"><rect x="2.5" y="3.5" width="15" height="13" rx="2" stroke="currentColor" stroke-width="1.4" fill="none"/><circle cx="7" cy="8" r="1.4" fill="currentColor"/><path d="M3 14.5l4.5-4 3 2.5 2.5-2 4 3.5" stroke="currentColor" stroke-width="1.4" fill="none" stroke-linejoin="round"/></svg>이미지 없음</span>
+      <span class="pr unk">요금 정보 없음</span>
     )}
+    <span class="loc"><b class="num" data-dist hidden></b><span>{place(s)}</span>{hoursLabel && <span class="hr" data-hours={s.hoursShort} data-open24={s.open24 ? '1' : ''}>{hoursLabel}</span>}</span>
+    {chips.length > 0 && <span class="chips">{chips.map((c) => <span>{c}</span>)}</span>}
   </a>
+  {photos.length > 0 && (
+    <div class="photos">{photos.slice(0, 6).map((ph) => <img src={ph.src} alt={ph.alt} loading="lazy" decoding="async" width="104" height="104" />)}</div>
+  )}
+  <button type="button" class="heart" data-save={s.slug} aria-pressed="false" aria-label="저장"><Fragment set:html={ICON.heart} /></button>
+  <div class="acts">
+    {s.phone && <a class="act" href={`tel:${s.phone}`}><Fragment set:html={ICON.phoneL} />전화</a>}
+    <button type="button" class="act go" data-route data-name={s.name} data-lat={s.lat ?? ''} data-lng={s.lng ?? ''} data-addr={s.address}><Fragment set:html={ICON.nav} />길찾기</button>
+  </div>
 </li>
 
+<script>
+  import { bindSaves, paintHours } from '../scripts/places';
+  bindSaves();
+  paintHours();
+</script>
+
 <style>
-  .item { border-bottom: 1px solid var(--line-2); }
-  .item > a { display: flex; align-items: center; gap: 12px; padding: 16px 20px; text-decoration: none; color: var(--ink); }
+  .item { position: relative; border-bottom: 1px solid var(--line-2); padding: 18px 20px 16px; }
   .item.sel { background: var(--surface); }
-  .body { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+  .main { display: flex; flex-direction: column; text-decoration: none; color: var(--ink); padding-right: 36px; }
   .nm { display: flex; align-items: baseline; gap: 6px; white-space: nowrap; overflow: hidden; }
-  .nm strong { font-size: 17px; font-weight: 700; line-height: 24px; overflow: hidden; text-overflow: ellipsis; }
+  .nm strong { font-size: 18px; font-weight: 700; line-height: 26px; overflow: hidden; text-overflow: ellipsis; }
   .nm span { font-size: 14px; color: var(--faint); flex: none; }
-  .meta { margin-top: 3px; }
-  .pr { display: flex; align-items: baseline; gap: 6px; margin-top: 6px; white-space: nowrap; }
-  .pl { font-size: 13px; color: var(--sub); }
+  .pr { display: flex; align-items: baseline; gap: 6px; margin-top: 4px; white-space: nowrap; }
+  .pl { font-size: 14px; color: var(--sub); }
   .pr b { font-size: 16px; font-weight: 700; line-height: 22px; }
   .pr .low { align-self: center; }
-  .p2 { font-size: 13px; color: var(--faint); margin-left: 4px; }
+  .p2 { font-size: 14px; color: var(--faint); }
   .pr.unk { font-size: 14px; color: var(--faint); }
-  .th { flex: none; width: 72px; height: 72px; border-radius: var(--radius); object-fit: cover; background: var(--neutral); }
-  .th.none { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; font-size: 11px; color: var(--faint); }
-  .item > a:hover .nm strong { text-decoration: underline; }
+  .loc { display: flex; align-items: center; margin-top: 3px; font-size: 14px; line-height: 20px; color: var(--sub); white-space: nowrap; overflow: hidden; }
+  .loc > * + *::before { content: "·"; color: var(--line-3); margin: 0 5px; }
+  .loc [hidden] + *::before { content: none; }
+  .loc b { font-weight: 600; color: var(--ink-2); }
+  .chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
+  .chips span { font-size: 13px; line-height: 18px; color: var(--ink-3); background: var(--neutral); padding: 3px 8px; border-radius: 4px; }
+  .photos { display: flex; gap: 6px; overflow-x: auto; margin: 12px -20px 0; padding: 0 20px; scrollbar-width: none; }
+  .photos img { flex: none; width: 104px; height: 104px; border-radius: var(--radius); object-fit: cover; background: var(--neutral); }
+  .heart { position: absolute; top: 12px; right: 10px; width: 44px; height: 44px; display: grid; place-items: center; border: 0; background: none; color: var(--faint); cursor: pointer; }
+  .heart[aria-pressed="true"] { color: var(--low); }
+  .heart[aria-pressed="true"] :global(path) { fill: currentColor; }
+  .acts { display: flex; justify-content: flex-end; gap: 6px; margin-top: 12px; }
+  .act { display: inline-flex; align-items: center; gap: 4px; height: 34px; padding: 0 12px; border-radius: 17px; border: 0; background: var(--neutral); color: var(--ink-2); font-size: 13px; font-weight: 600; text-decoration: none; cursor: pointer; }
+  .act.go { background: var(--primary); color: var(--on-primary); }
+  .main:hover .nm strong { text-decoration: underline; }
 </style>

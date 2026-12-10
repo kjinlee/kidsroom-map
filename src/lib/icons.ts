@@ -32,6 +32,8 @@ export const ICON = {
   star: s(18, '<path d="M9 2.5l2 4.2 4.5.6-3.3 3.1.9 4.5L9 12.7l-4.1 2.2.9-4.5-3.3-3.1 4.5-.6z" stroke="currentColor" stroke-width="1.5" fill="none" stroke-linejoin="round"/>'),
   route: s(18, '<path d="M9 16s5.5-4.8 5.5-8.9A5.5 5.5 0 0 0 3.5 7.1C3.5 11.2 9 16 9 16z" stroke="currentColor" stroke-width="1.5" fill="none"/><circle cx="9" cy="7.2" r="2" stroke="currentColor" stroke-width="1.5" fill="none"/>'),
   phoneL: s(18, '<path d="M4.6 2.5h2.6l1.2 3.4-1.8 1.2a9 9 0 0 0 4.3 4.3l1.2-1.8 3.4 1.2v2.6c0 .9-.7 1.6-1.6 1.6A12.5 12.5 0 0 1 3 4.1c0-.9.7-1.6 1.6-1.6z" stroke="currentColor" stroke-width="1.5" fill="none" stroke-linejoin="round"/>'),
+  heart: s(22, '<path d="M11 19s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 18 9c0 5.6-7 10-7 10z" stroke="currentColor" stroke-width="1.7" fill="none" stroke-linejoin="round"/>'),
+  nav: s(16, '<path d="M2.5 7.5l11-4.8-4.8 11-1.4-4.8z" stroke="currentColor" stroke-width="1.6" fill="none" stroke-linejoin="round"/>'),
   info: s(18, '<circle cx="9" cy="9" r="6.5" stroke="currentColor" stroke-width="1.5" fill="none"/><path d="M9 8.2v4M9 5.8v.1" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/>'),
 };
 

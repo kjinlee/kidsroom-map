@@ -47,6 +47,10 @@ export const short = (n: number) => (n / 10000).toFixed(n % 1000 === 0 ? 1 : 2) 
 
 /** 지도·목록에서 쓰는 짧은 위치 이름 */
 export const place = (s: Store) => (s.lat == null ? '위치 미확인' : s.dong.split(' · ')[0]);
+/** 시설 칩 */
+export function chipsOf(s: Store) {
+  return [s.open24 && '24시간', s.partyOk && '단독 대관', s.parkingFree && '무료 주차', s.water && '워터룸'].filter(Boolean) as string[];
+}
 /** 목록 한 줄 정보: 위치 | 영업 | 시설(최대 2개) */
 export function metaOf(s: Store) {
   const hours = s.open24 ? '24시간 영업' : s.hoursShort;
@@ -105,6 +109,8 @@ export const toClient = (list: Store[]) =>
     f: { open24: s.open24, party: s.partyOk, park: s.parkingFree, water: s.water },
     booking: s.bookingUrl,
     phone: s.phone ?? null,
+    address: s.address || '',
+    open24: s.open24,
     url: link(`/${s.area}/${s.slug}/`),
     meta: metaOf(s),
     photo: s.photos?.[0]?.src ?? null,

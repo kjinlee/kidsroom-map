@@ -1,0 +1,122 @@
+---
+// 길찾기: [data-route] 버튼을 누르면 지도 앱 선택 창 (네이버 지도 / 카카오맵 / 티맵)
+// 도착지만 넘기고 출발지는 각 앱이 현재 위치로 잡습니다. 위치 미확인 매장은 매장명 검색으로 엽니다.
+import { ICON } from '../lib/icons';
+---
+<div class="rs" data-rs hidden>
+  <div class="rs-back" data-rs-close></div>
+  <div class="rs-panel" role="dialog" aria-modal="true" aria-labelledby="rs-title">
+    <span class="rs-handle" aria-hidden="true"></span>
+    <div class="rs-head"><h2 id="rs-title">길찾기</h2><button type="button" class="rs-x" data-rs-close aria-label="닫기"><Fragment set:html={ICON.close} /></button></div>
+    <p class="rs-sub" data-rs-sub></p>
+    <ul class="rs-list">
+      <li><button type="button" data-mapapp="naver"><span class="ic"><Fragment set:html={ICON.nav} /></span><span class="t"><b>네이버 지도</b><small>앱이 없으면 웹으로 열기</small></span><Fragment set:html={ICON.chevRight} /></button></li>
+      <li><button type="button" data-mapapp="kakao"><span class="ic"><Fragment set:html={ICON.nav} /></span><span class="t"><b>카카오맵</b><small>앱이 없으면 웹으로 열기</small></span><Fragment set:html={ICON.chevRight} /></button></li>
+      <li data-tmap-row><button type="button" data-mapapp="tmap"><span class="ic"><Fragment set:html={ICON.nav} /></span><span class="t"><b>티맵</b><small>앱 설치 시 자동차 길안내</small></span><Fragment set:html={ICON.chevRight} /></button></li>
+    </ul>
+    <label class="rs-remember"><input type="checkbox" data-rs-remember />선택한 앱 기억하기</label>
+    <button type="button" class="btn rs-copy" data-rs-copy>주소 복사</button>
+  </div>
+</div>
+
+<script>
+  type Dest = { name: string; lat: number | null; lng: number | null; addr: string };
+  const KEY = 'krm-route-app';
+  const sheet = document.querySelector<HTMLElement>('[data-rs]');
+  if (sheet && !sheet.dataset.ready) {
+    sheet.dataset.ready = '1';
+    const sub = sheet.querySelector<HTMLElement>('[data-rs-sub]')!;
+    const remember = sheet.querySelector<HTMLInputElement>('[data-rs-remember]')!;
+    const copyBtn = sheet.querySelector<HTMLButtonElement>('[data-rs-copy]')!;
+    const tmapRow = sheet.querySelector<HTMLElement>('[data-tmap-row]')!;
+    const site = location.hostname || 'kidsroom-map';
+    let dest: Dest | null = null;
+    let lastFocus: HTMLElement | null = null;
+
+    const enc = encodeURIComponent;
+    // 앱을 열어 보고, 화면이 그대로면 웹으로
+    const tryApp = (appUrl: string, webUrl: string | null) => {
+      const t0 = Date.now();
+      const timer = setTimeout(() => { if (!document.hidden && Date.now() - t0 < 2500 && webUrl) location.href = webUrl; }, 1400);
+      document.addEventListener('visibilitychange', () => clearTimeout(timer), { once: true });
+      location.href = appUrl;
+    };
+    const open = (app: string, d: Dest) => {
+      const has = d.lat != null && d.lng != null;
+      if (app === 'naver') {
+        const appUrl = has
+          ? `nmap://route/public?dlat=${d.lat}&dlng=${d.lng}&dname=${enc(d.name)}&appname=${enc(site)}`
+          : `nmap://search?query=${enc(d.name)}&appname=${enc(site)}`;
+        const web = `https://map.naver.com/p/search/${enc(d.addr || d.name)}`;
+        if (/Android|iPhone|iPad/i.test(navigator.userAgent)) tryApp(appUrl, web); else window.open(web, '_blank', 'noopener');
+      } else if (app === 'kakao') {
+        // 카카오 링크는 앱/모바일웹/PC를 스스로 골라 줍니다
+        const url = has ? `https://map.kakao.com/link/to/${enc(d.name)},${d.lat},${d.lng}` : `https://map.kakao.com/link/search/${enc(d.addr || d.name)}`;
+        window.open(url, '_blank', 'noopener');
+      } else if (app === 'tmap' && has) {
+        tryApp(`tmap://route?rGoName=${enc(d.name)}&rGoX=${d.lng}&rGoY=${d.lat}`, null);
+      }
+    };
+    const close = () => { sheet.hidden = true; lastFocus?.focus(); };
+    const show = (d: Dest) => {
+      dest = d;
+      lastFocus = document.activeElement as HTMLElement;
+      sub.textContent = d.lat == null ? `${d.name} · 위치 미확인, 매장명 검색으로 열기` : d.name;
+      tmapRow.hidden = d.lat == null;
+      copyBtn.hidden = !d.addr;
+      remember.checked = false;
+      sheet.hidden = false;
+      setTimeout(() => sheet.querySelector<HTMLElement>('[data-mapapp]')?.focus(), 30);
+    };
+
+    document.addEventListener('click', (e) => {
+      const b = (e.target as HTMLElement).closest<HTMLElement>('[data-route]');
+      if (!b) return;
+      e.preventDefault();
+      e.stopPropagation();
+      const d: Dest = { name: b.dataset.name || '', lat: b.dataset.lat ? Number(b.dataset.lat) : null, lng: b.dataset.lng ? Number(b.dataset.lng) : null, addr: b.dataset.addr || '' };
+      let saved = '';
+      try { saved = localStorage.getItem(KEY) || ''; } catch {}
+      if (saved && !(saved === 'tmap' && d.lat == null)) open(saved, d); else show(d);
+    });
+    sheet.querySelectorAll<HTMLButtonElement>('[data-mapapp]').forEach((b) => b.addEventListener('click', () => {
+      if (!dest) return;
+      if (remember.checked) { try { localStorage.setItem(KEY, b.dataset.mapapp!); } catch {} }
+      const d = dest; close(); open(b.dataset.mapapp!, d);
+    }));
+    copyBtn.addEventListener('click', async () => {
+      if (!dest?.addr) return;
+      try { await navigator.clipboard.writeText(dest.addr); copyBtn.textContent = '주소 복사됨'; setTimeout(() => (copyBtn.textContent = '주소 복사'), 1500); } catch {}
+    });
+    sheet.querySelectorAll('[data-rs-close]').forEach((b) => b.addEventListener('click', close));
+    sheet.addEventListener('keydown', (e) => { if ((e as KeyboardEvent).key === 'Escape') close(); });
+  }
+</script>
+
+<style>
+  .rs { position: fixed; inset: 0; z-index: 5000; }
+  .rs[hidden] { display: none; }
+  .rs-back { position: absolute; inset: 0; background: rgba(0, 0, 0, 0.45); }
+  .rs-panel { position: absolute; left: 0; right: 0; bottom: 0; background: var(--bg); border-radius: var(--radius-sheet) var(--radius-sheet) 0 0; padding-bottom: max(20px, env(safe-area-inset-bottom)); }
+  .rs-handle { display: block; width: 36px; height: 4px; border-radius: 2px; background: var(--line-3); margin: 8px auto 0; }
+  .rs-head { display: flex; align-items: center; justify-content: space-between; padding: 4px 8px 0 20px; }
+  .rs-head h2 { margin: 0; font-size: 18px; }
+  .rs-x { width: 44px; height: 44px; display: grid; place-items: center; border: 0; background: none; cursor: pointer; color: var(--ink); }
+  .rs-sub { margin: 0; padding: 0 20px 12px; font-size: 14px; color: var(--sub); border-bottom: 1px solid var(--line-2); }
+  .rs-list { list-style: none; margin: 0; padding: 0; }
+  .rs-list li[hidden] { display: none; }
+  .rs-list button { width: 100%; display: flex; align-items: center; gap: 12px; padding: 14px 20px; border: 0; border-bottom: 1px solid var(--line-2); background: none; text-align: left; cursor: pointer; color: var(--ink); font: inherit; }
+  .rs-list .ic { width: 36px; height: 36px; border-radius: var(--radius); background: var(--neutral); display: grid; place-items: center; color: var(--ink-2); flex: none; }
+  .rs-list .t { flex: 1; display: flex; flex-direction: column; }
+  .rs-list b { font-size: 16px; font-weight: 600; }
+  .rs-list small { font-size: 13px; color: var(--sub); }
+  .rs-list button > :global(svg:last-child) { color: var(--faint); }
+  .rs-remember { display: flex; align-items: center; gap: 8px; padding: 16px 20px 0; font-size: 14px; color: var(--ink-3); }
+  .rs-remember input { width: 18px; height: 18px; accent-color: var(--primary); }
+  .rs-copy { display: flex; width: calc(100% - 40px); margin: 14px 20px 0; min-height: 48px; }
+  .rs-copy[hidden] { display: none; }
+  @media (min-width: 900px) {
+    .rs-panel { left: 50%; top: 50%; bottom: auto; right: auto; width: 400px; transform: translate(-50%, -50%); border-radius: var(--radius-l); padding-bottom: 20px; }
+    .rs-handle { display: none; }
+  }
+</style>

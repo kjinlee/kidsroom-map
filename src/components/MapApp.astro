@@ -10,6 +10,7 @@ import Item from './StoreItem.astro';
 import AdSlot from './AdSlot.astro';
 import SearchOverlay from './SearchOverlay.astro';
 import ThemePicker from './ThemePicker.astro';
+import RouteSheet from './RouteSheet.astro';
 
 interface Props { stores: Store[]; center: [number, number]; zoom: number; mapLabel: string; area: Area | null }
 const { stores, center, zoom, mapLabel, area } = Astro.props;
@@ -34,6 +35,7 @@ const inMap = pins.filter((p) => p.lat != null).length;
     </div>
     <div class="chips" role="toolbar" aria-label="조건">
       <button type="button" class="chip fchip" data-open-filter aria-haspopup="dialog"><Fragment set:html={ICON.filter} />필터<span class="cnt num" data-fcount hidden></span></button>
+      <button type="button" class="chip" data-saved-only aria-pressed="false">저장한 곳</button>
       {quick.map(([k, l]) => <button type="button" class="chip" data-f={k} aria-pressed="false">{l}</button>)}
     </div>
   </div>
@@ -52,6 +54,7 @@ const inMap = pins.filter((p) => p.lat != null).length;
       <label class="sort"><span class="sr">정렬</span>
         <select data-sort>
           <option value="price">낮은 가격순</option>
+          <option value="near">가까운순</option>
           <option value="name">이름순</option>
         </select>
       </label>
@@ -121,13 +124,15 @@ const inMap = pins.filter((p) => p.lat != null).length;
   </div>
 
   <SearchOverlay />
+  <RouteSheet />
   <script type="application/json" data-pins is:inline set:html={JSON.stringify(pins)}></script>
-  <template data-icons set:html={`<i data-k="close">${ICON.close}</i><i data-k="route">${ICON.route}</i><i data-k="share">${ICON.share}</i><i data-k="chev">${ICON.chevRight}</i>`}></template>
+  <template data-icons set:html={`<i data-k="close">${ICON.close}</i><i data-k="route">${ICON.route}</i><i data-k="share">${ICON.share}</i><i data-k="chev">${ICON.chevRight}</i><i data-k="phone">${ICON.phoneL}</i><i data-k="nav">${ICON.nav}</i><i data-k="heart">${ICON.heart}</i>`}></template>
 </div>
 
 <script>
   import { createMap, type Mode, type Pad, type MapApi } from '../scripts/map';
   import type { ClientStore } from '../lib/data';
+  import { savedIds, paintSaves, paintDistances, distanceM, fmtDist, paintHours } from '../scripts/places';
 
   type F = 'open24' | 'party' | 'park' | 'water';
   type GeoStore = ClientStore & { lat: number; lng: number };
@@ -160,11 +165,13 @@ const inMap = pins.filter((p) => p.lat != null).length;
       sel: null as string | null,
       view: null as null | { lat: number; lng: number; zoom: number },
       scroll: 0,
+      savedOnly: false,
     };
+    let me: { lat: number; lng: number } | null = null;
     try {
       if (localStorage.getItem('krm-day') === 'we') st.day = 'we';
       const s = JSON.parse(sessionStorage.getItem(SKEY) || 'null');
-      if (s) { Object.assign(st, { mode: s.mode, day: s.day, cap: s.cap, sort: s.sort, sel: s.sel, view: s.view, scroll: s.scroll }); st.f = new Set(s.f); }
+      if (s) { Object.assign(st, { mode: s.mode, day: s.day, cap: s.cap, sort: s.sort === 'near' ? 'price' : s.sort, sel: s.sel, view: s.view, scroll: s.scroll, savedOnly: !!s.savedOnly }); st.f = new Set(s.f); }
     } catch {}
     let map: MapApi | null = null;
     const save = () => {
@@ -176,13 +183,16 @@ const inMap = pins.filter((p) => p.lat != null).length;
 
     // ---------- 조건 ----------
     const price = (s: ClientStore, day: Mode = st.day) => (day === 'wd' ? s.wd : s.we);
+    let saved = savedIds();
     const passes = (s: ClientStore, f = st.f, cap = st.cap, day = st.day) => {
+      if (st.savedOnly && !saved.has(s.id)) return false;
       for (const k of f) if (!s.f[k]) return false;
       if (cap) { const p = price(s, day); if (!p || p[0] > cap) return false; }
       return true;
     };
     const filtered = () => all.filter((s) => passes(s));
     const activeCount = () => st.f.size + (st.cap ? 1 : 0);
+    const distOf = (li: HTMLLIElement) => (me && li.dataset.lat ? distanceM(me, { lat: Number(li.dataset.lat), lng: Number(li.dataset.lng) }) : Infinity);
     const geoOf = (list: ClientStore[]) => list.filter((s): s is GeoStore => s.lat != null && s.lng != null);
     const minIds = (list: ClientStore[]) => {
       const vals = list.map((s) => price(s)?.[0]).filter((v): v is number => v != null);
@@ -224,6 +234,11 @@ const inMap = pins.filter((p) => p.lat != null).length;
       const vis = geo.filter((s) => m.inView(s.lat, s.lng));
       const noGeo = fl.length - geo.length;
       sumAct.replaceChildren();
+      if (!fl.length && st.savedOnly && !saved.size) {
+        sum.textContent = '저장한 곳 없음';
+        sumAct.append(actBtn('전체 보기', '', () => { st.savedOnly = false; pinKey = ''; refresh(); }));
+        return;
+      }
       if (!fl.length) {
         sum.textContent = '조건에 맞는 키즈룸 없음';
         sumAct.append(actBtn('필터 초기화', 'btn-primary', resetFilters), actBtn('조건 수정', '', openSheet));
@@ -244,7 +259,7 @@ const inMap = pins.filter((p) => p.lat != null).length;
       const fl = filtered();
       const ok = new Set(fl.map((s) => s.id));
       const val = (li: HTMLLIElement) => { const v = li.dataset[st.day]; return v ? Number(v) : Infinity; };
-      const ordered = [...items].sort((a, b) => (st.sort === 'name' ? a.dataset.name!.localeCompare(b.dataset.name!, 'ko') : val(a) - val(b)));
+      const ordered = [...items].sort((a, b) => (st.sort === 'name' ? a.dataset.name!.localeCompare(b.dataset.name!, 'ko') : st.sort === 'near' ? distOf(a) - distOf(b) || val(a) - val(b) : val(a) - val(b)));
       const low = minIds(fl);
       for (const li of ordered) {
         listEl.append(li);
@@ -261,7 +276,7 @@ const inMap = pins.filter((p) => p.lat != null).length;
           const o = Number(st.day === 'wd' ? li.dataset.we : li.dataset.wd);
           pl.textContent = `${dayName(st.day)} 30분`;
           p1.textContent = won(v) + (t1 || '');
-          p2.textContent = `${st.day === 'wd' ? '주말' : '평일'} ${won(o)}${t2 || ''}`;
+          p2.textContent = `· ${st.day === 'wd' ? '주말' : '평일'} ${won(o)}${t2 || ''}`;
         }
       }
       lcount.textContent = String(fl.length);
@@ -291,7 +306,8 @@ const inMap = pins.filter((p) => p.lat != null).length;
       const pg = el('span', 'c-pg num', total > 1 ? `${idx}/${total}` : '');
       const x = el('button', 'c-x') as HTMLButtonElement; x.type = 'button'; x.setAttribute('aria-label', '카드 닫기'); x.innerHTML = icons.close;
       x.addEventListener('click', () => select(null));
-      top.append(a, pg, x);
+      const heart = el('button', 'c-heart') as HTMLButtonElement; heart.type = 'button'; heart.dataset.save = s.id; heart.innerHTML = icons.heart;
+      top.append(a, pg, heart, x);
       const grid = el('div', 'c-price num');
       const cell = (day: Mode) => {
         const r = day === 'wd' ? s.wd : s.we;
@@ -303,19 +319,16 @@ const inMap = pins.filter((p) => p.lat != null).length;
       };
       grid.append(cell('wd'), el('i'), cell('we'));
       const rk = rankOf(s);
-      const rank = el('div', 'c-rank', rk ? `${areaName === '전체' ? '' : areaName + ' '}${dayName(st.day)} ${rk.rank}위 / ${rk.of}곳` : '');
+      const dist = me && s.lat != null ? fmtDist(distanceM(me, { lat: s.lat, lng: s.lng! })) + ' · ' : '';
+      const rank = el('div', 'c-rank', dist + (rk ? `${areaName === '전체' ? '' : areaName + ' '}${dayName(st.day)} ${rk.rank}위 / ${rk.of}곳` : ''));
       const acts = el('div', 'c-act');
-      const route = el('a', 'btn') as HTMLAnchorElement;
-      route.href = `https://map.naver.com/p/search/${encodeURIComponent(s.name)}`; route.target = '_blank'; route.rel = 'noopener';
-      route.innerHTML = icons.route; route.append('길찾기');
-      const share = el('button', 'btn') as HTMLButtonElement; share.type = 'button'; share.innerHTML = icons.share; share.append('공유');
-      share.addEventListener('click', async () => {
-        const url = new URL(s.url, location.origin).href;
-        try { if (navigator.share) await navigator.share({ title: s.name, url }); else { await navigator.clipboard.writeText(url); share.lastChild!.textContent = '복사됨'; } } catch {}
-      });
-      const det = el('a', 'btn btn-primary') as HTMLAnchorElement; det.href = s.url; det.innerHTML = icons.chev; det.append('상세 보기');
+      if (s.phone) { const ph = el('a', 'btn') as HTMLAnchorElement; ph.href = `tel:${s.phone}`; ph.innerHTML = icons.phone; ph.append('전화'); acts.append(ph); }
+      const route = el('button', 'btn') as HTMLButtonElement; route.type = 'button';
+      Object.assign(route.dataset, { route: '', name: s.name, lat: String(s.lat ?? ''), lng: String(s.lng ?? ''), addr: s.address });
+      route.innerHTML = icons.nav; route.append('길찾기');
+      const det = el('a', 'btn btn-primary') as HTMLAnchorElement; det.href = s.url; det.append('상세 보기');
       det.addEventListener('click', save);
-      acts.append(route, share, det);
+      acts.append(route, det);
       c.append(top, meta(s.meta), grid, rank, acts);
       return c;
     };
@@ -334,6 +347,7 @@ const inMap = pins.filter((p) => p.lat != null).length;
         cardKey = key;
         const low = minIds(vis);
         cardsEl.replaceChildren(...vis.map((s, i) => card(s, i + 1, vis.length, low.has(s.id))));
+        paintSaves(cardsEl);
       }
       cardsEl.hidden = false; root.classList.add('has-sel');
       const c = cardsEl.querySelector<HTMLElement>(`[data-id="${CSS.escape(st.sel)}"]`);
@@ -382,6 +396,7 @@ const inMap = pins.filter((p) => p.lat != null).length;
       drawCards();
       dayLabel.textContent = dayName(st.day);
       root.querySelectorAll<HTMLButtonElement>('[data-f]').forEach((b) => b.setAttribute('aria-pressed', String(st.f.has(b.dataset.f as F))));
+      $('[data-saved-only]').setAttribute('aria-pressed', String(st.savedOnly));
       const n = activeCount(); fcount.hidden = !n; fcount.textContent = String(n);
       fchip.classList.toggle('on', n > 0);
       sortSel.value = st.sort;
@@ -417,7 +432,15 @@ const inMap = pins.filter((p) => p.lat != null).length;
     $('[data-day-toggle]').addEventListener('click', () => { st.day = st.day === 'wd' ? 'we' : 'wd'; pinKey = ''; refresh(); drawCards(true); });
     root.querySelectorAll<HTMLButtonElement>('[data-f]').forEach((b) => b.addEventListener('click', () => { const k = b.dataset.f as F; st.f.has(k) ? st.f.delete(k) : st.f.add(k); refresh(); }));
     root.querySelectorAll<HTMLButtonElement>('[data-reset]').forEach((b) => b.addEventListener('click', resetFilters));
-    sortSel.addEventListener('change', () => { st.sort = sortSel.value; refresh(); });
+    $('[data-saved-only]').addEventListener('click', () => { st.savedOnly = !st.savedOnly; pinKey = ''; refresh(); });
+    document.addEventListener('krm:saved', () => { saved = savedIds(); if (st.savedOnly) { pinKey = ''; refresh(); } });
+    sortSel.addEventListener('change', () => {
+      if (sortSel.value === 'near' && !me) {
+        locate(true, () => { st.sort = 'near'; refresh(); }, () => { st.sort = 'price'; sortSel.value = 'price'; sum.textContent = '위치 권한 없음, 가격순 유지'; });
+        return;
+      }
+      st.sort = sortSel.value; refresh();
+    });
 
     // 필터 패널: 고르는 동안은 임시 상태, 'N곳 보기'를 눌러야 적용
     const fs = $('[data-fs]');
@@ -449,14 +472,21 @@ const inMap = pins.filter((p) => p.lat != null).length;
     applyBtn.addEventListener('click', () => { st.day = draft.day; st.f = new Set(draft.f); st.cap = draft.cap; pinKey = ''; closeSheet(); refresh(); drawCards(true); });
 
     // ---------- 기타 ----------
-    $('[data-locate]').addEventListener('click', () => {
-      if (!navigator.geolocation) return;
+    // 현재 위치: 거리 표시와 가까운순 정렬에 사용 (이 기기 안에서만 계산, 저장하지 않음)
+    function locate(ask: boolean, ok?: () => void, fail?: () => void) {
+      if (!navigator.geolocation) { fail?.(); return; }
       navigator.geolocation.getCurrentPosition(
-        (p) => m.setView({ lat: p.coords.latitude, lng: p.coords.longitude, zoom: 15 }),
-        () => { sum.textContent = '위치 권한 없음'; },
-        { timeout: 8000 },
+        (p) => { me = { lat: p.coords.latitude, lng: p.coords.longitude }; paintDistances(me, listEl); cardKey = ''; drawCards(); ok?.(); },
+        () => { if (ask) fail?.(); },
+        { timeout: 8000, maximumAge: 300000 },
       );
+    }
+    $('[data-locate]').addEventListener('click', () => {
+      locate(true, () => m.setView({ lat: me!.lat, lng: me!.lng, zoom: 15 }), () => { sum.textContent = '위치 권한 없음'; });
     });
+    try {
+      (navigator as any).permissions?.query({ name: 'geolocation' }).then((r: any) => { if (r.state === 'granted') locate(false, () => drawList()); });
+    } catch {}
     items.forEach((li) => {
       li.addEventListener('mouseenter', () => { if (desk.matches) m.hover(li.dataset.id!); });
       li.addEventListener('mouseleave', () => { if (desk.matches) m.hover(null); });
@@ -519,6 +549,9 @@ const inMap = pins.filter((p) => p.lat != null).length;
   .cards :global(.c-name strong) { font-size: 20px; font-weight: 700; line-height: 28px; overflow: hidden; text-overflow: ellipsis; }
   .cards :global(.c-name span) { font-size: 14px; color: var(--faint); flex: none; }
   .cards :global(.c-pg) { font-size: 12px; color: var(--faint); }
+  .cards :global(.c-heart) { width: 36px; height: 36px; border: 0; background: none; display: grid; place-items: center; color: var(--faint); cursor: pointer; }
+  .cards :global(.c-heart[aria-pressed="true"]) { color: var(--low); }
+  .cards :global(.c-heart[aria-pressed="true"] path) { fill: currentColor; }
   .cards :global(.c-x) { width: 36px; height: 36px; border: 0; background: none; display: grid; place-items: center; color: var(--faint); cursor: pointer; margin-right: -8px; }
   .cards :global(.meta) { font-size: 14px; margin-top: 2px; }
   .cards :global(.c-price) { display: flex; margin-top: 14px; background: var(--surface); border-radius: 10px; }

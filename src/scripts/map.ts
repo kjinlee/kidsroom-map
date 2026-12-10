@@ -212,11 +212,17 @@ async function naverMap(el: HTMLElement, center: [number, number], zoom: number,
   dbg('네이버 지도 생성 완료');
   N.Event.once?.(map, 'init', () => dbg('네이버 지도 init 이벤트'));
   N.Event.once?.(map, 'tilesloaded', () => dbg('네이버 지도 타일 표시됨 ✓'));
+  if (DEBUG) {
+    const r = el.getBoundingClientRect();
+    dbg(`지도 영역 ${Math.round(r.width)}×${Math.round(r.height)}`);
+    N.Event.addListener(map, 'idle', () => { const c = map.getCenter(); dbg(`보기 중심 ${c.lat().toFixed(4)}, ${c.lng().toFixed(4)} · 줌 ${map.getZoom()}`); });
+  }
   let markers: any[] = [];
   const ps = pinStore();
   return {
     kind: 'naver',
     setPins(pins, lowIds, onClick) {
+      dbg(`핀 ${pins.length}개`);
       markers.forEach((m) => m.setMap(null)); markers = []; ps.clear();
       for (const p of pins) {
         const node = pinEl(p, lowIds.has(p.id));

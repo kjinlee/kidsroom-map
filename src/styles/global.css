@@ -52,6 +52,10 @@ body {
 }
 a { color: inherit; text-underline-offset: 3px; }
 img { max-width: 100%; }
+/* 지도 SDK 안의 이미지(타일·마커)는 원래 크기 그대로 (네이버·카카오 타일이 0 크기로 줄어드는 문제 방지) */
+[data-map] img, [data-minimap] img, .map img { max-width: none; }
+[data-map] *, [data-minimap] * { min-width: initial; box-sizing: content-box; }
+[data-map] .ppin, [data-map] .ppin *, [data-minimap] .ppin, [data-minimap] .ppin * { box-sizing: border-box; }
 h1, h2, h3 { line-height: 1.25; margin: 0 0 10px; letter-spacing: -0.02em; }
 h1 { font-size: clamp(22px, 3.2vw, 30px); }
 h2 { font-size: 18px; }

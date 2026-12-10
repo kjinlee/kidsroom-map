@@ -4,7 +4,8 @@
 // - PC: 왼쪽 목록 패널 + 오른쪽 지도
 // 목록·요약·FAQ는 서버에서 HTML 로 그려서 검색엔진이 그대로 읽습니다.
 import { link } from '../lib/paths';
-import { ICON } from '../lib/icons';
+import { ICON, LOGO } from '../lib/icons';
+import { SITE } from '../config';
 import { type Store, type Area, per30, toClient, areaStats, num } from '../lib/data';
 import Item from './StoreItem.astro';
 import AdSlot from './AdSlot.astro';
@@ -30,12 +31,16 @@ const inMap = pins.filter((p) => p.lat != null).length;
 
   <div class="otop">
     <div class="topbar">
-      <button type="button" class="sq" data-open-search><Fragment set:html={ICON.search} /><span>{area ? `${areaName} 키즈룸 검색` : '동네, 키즈룸 이름 검색'}</span></button>
-      <button type="button" class="dayb" data-day-toggle aria-label="가격 기준 요일 바꾸기"><span data-day-label>평일</span><Fragment set:html={ICON.chevDown} /></button>
+      <a class="brand" href={link('/')} aria-label={`${SITE.name} 처음으로`}><Fragment set:html={LOGO(26)} /><span>{SITE.name}</span></a>
+      <button type="button" class="sq" data-open-search><Fragment set:html={ICON.search} /><span>{area ? `${areaName} 검색` : '동네 검색'}</span></button>
+      <button type="button" class="savedb" data-saved-only aria-pressed="false" aria-label="저장한 곳만 보기"><Fragment set:html={ICON.heart} /><span class="scnt num" data-saved-count hidden></span></button>
     </div>
     <div class="chips" role="toolbar" aria-label="조건">
+      <div class="seg dayseg" role="group" aria-label="가격 기준 요일">
+        <button type="button" data-day="wd" aria-pressed="true">평일</button>
+        <button type="button" data-day="we" aria-pressed="false">주말</button>
+      </div>
       <button type="button" class="chip fchip" data-open-filter aria-haspopup="dialog"><Fragment set:html={ICON.filter} />필터<span class="cnt num" data-fcount hidden></span></button>
-      <button type="button" class="chip" data-saved-only aria-pressed="false">저장한 곳</button>
       {quick.map(([k, l]) => <button type="button" class="chip" data-f={k} aria-pressed="false">{l}</button>)}
     </div>
   </div>
@@ -387,16 +392,17 @@ const inMap = pins.filter((p) => p.lat != null).length;
     }
 
     // ---------- 다시 그리기 ----------
-    const fchip = $('.fchip'), fcount = $('[data-fcount]'), dayLabel = $('[data-day-label]');
+    const fchip = $('.fchip'), fcount = $('[data-fcount]'), savedBtn = $('[data-saved-only]'), savedCnt = $('[data-saved-count]');
+    const paintSavedBtn = () => { savedBtn.setAttribute('aria-pressed', String(st.savedOnly)); savedCnt.hidden = !saved.size; savedCnt.textContent = String(saved.size); };
     const refresh = () => {
       if (st.sel && !filtered().some((s) => s.id === st.sel)) st.sel = null;
       drawPins();
       drawSummary();
       drawList();
       drawCards();
-      dayLabel.textContent = dayName(st.day);
+      root.querySelectorAll<HTMLButtonElement>('.dayseg [data-day]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.day === st.day)));
       root.querySelectorAll<HTMLButtonElement>('[data-f]').forEach((b) => b.setAttribute('aria-pressed', String(st.f.has(b.dataset.f as F))));
-      $('[data-saved-only]').setAttribute('aria-pressed', String(st.savedOnly));
+      paintSavedBtn();
       const n = activeCount(); fcount.hidden = !n; fcount.textContent = String(n);
       fchip.classList.toggle('on', n > 0);
       sortSel.value = st.sort;
@@ -429,11 +435,11 @@ const inMap = pins.filter((p) => p.lat != null).length;
 
     // ---------- 필터 ----------
     function resetFilters() { st.f.clear(); st.cap = 0; pinKey = ''; refresh(); }
-    $('[data-day-toggle]').addEventListener('click', () => { st.day = st.day === 'wd' ? 'we' : 'wd'; pinKey = ''; refresh(); drawCards(true); });
+    root.querySelectorAll<HTMLButtonElement>('.dayseg [data-day]').forEach((b) => b.addEventListener('click', () => { if (st.day === b.dataset.day) return; st.day = b.dataset.day as Mode; pinKey = ''; refresh(); drawCards(true); }));
     root.querySelectorAll<HTMLButtonElement>('[data-f]').forEach((b) => b.addEventListener('click', () => { const k = b.dataset.f as F; st.f.has(k) ? st.f.delete(k) : st.f.add(k); refresh(); }));
     root.querySelectorAll<HTMLButtonElement>('[data-reset]').forEach((b) => b.addEventListener('click', resetFilters));
     $('[data-saved-only]').addEventListener('click', () => { st.savedOnly = !st.savedOnly; pinKey = ''; refresh(); });
-    document.addEventListener('krm:saved', () => { saved = savedIds(); if (st.savedOnly) { pinKey = ''; refresh(); } });
+    document.addEventListener('krm:saved', () => { saved = savedIds(); paintSavedBtn(); if (st.savedOnly) { pinKey = ''; refresh(); } });
     sortSel.addEventListener('change', () => {
       if (sortSel.value === 'near' && !me) {
         locate(true, () => { st.sort = 'near'; refresh(); }, () => { st.sort = 'price'; sortSel.value = 'price'; sum.textContent = '위치 권한 없음, 가격순 유지'; });
@@ -524,10 +530,17 @@ const inMap = pins.filter((p) => p.lat != null).length;
   .otop { position: absolute; top: 0; left: 0; right: 0; z-index: 1003; padding: max(12px, env(safe-area-inset-top)) 12px 0; pointer-events: none; }
   .otop > * { pointer-events: auto; }
   .topbar { height: 48px; display: flex; align-items: center; background: var(--bg); border-radius: var(--radius); box-shadow: var(--shadow-float); }
-  .sq { flex: 1; display: flex; align-items: center; gap: 10px; height: 48px; padding: 0 4px 0 14px; border: 0; background: none; font-size: 16px; color: var(--faint); cursor: pointer; text-align: left; white-space: nowrap; overflow: hidden; }
+  .brand { flex: none; display: flex; align-items: center; gap: 6px; height: 48px; padding: 0 10px 0 12px; text-decoration: none; color: var(--ink); font-size: 15px; font-weight: 800; letter-spacing: -0.03em; white-space: nowrap; }
+  .sq { flex: 1; min-width: 0; display: flex; align-items: center; gap: 8px; height: 36px; margin: 0 2px; padding: 0 12px; border: 0; border-radius: 18px; background: var(--neutral); font-size: 15px; color: var(--faint); cursor: pointer; text-align: left; white-space: nowrap; overflow: hidden; }
+  .savedb { position: relative; flex: none; width: 44px; height: 44px; display: grid; place-items: center; border: 0; background: none; color: var(--ink-3); cursor: pointer; }
+  .savedb[aria-pressed="true"] { color: var(--low); }
+  .savedb[aria-pressed="true"] :global(path) { fill: currentColor; }
+  .scnt { position: absolute; top: 6px; right: 4px; min-width: 16px; height: 16px; padding: 0 4px; border-radius: 8px; background: var(--ink); color: #fff; font-size: 10px; font-weight: 700; line-height: 16px; text-align: center; }
+  .dayseg { box-shadow: 0 1px 4px rgba(0, 0, 0, 0.1); background: var(--bg); border: 1px solid var(--line); border-radius: 16px; padding: 2px; }
+  .dayseg button { height: 26px; padding: 0 12px; font-size: 14px; border-radius: 13px; color: var(--sub); }
+  .dayseg button[aria-pressed="true"] { background: var(--ink); color: #fff; box-shadow: none; }
   .sq :global(svg) { flex: none; color: var(--ink); }
   .sq span { overflow: hidden; text-overflow: ellipsis; }
-  .dayb { flex: none; display: flex; align-items: center; gap: 2px; height: 44px; padding: 0 12px 0 10px; border: 0; background: none; font-size: 14px; font-weight: 600; color: var(--ink-3); cursor: pointer; }
   .chips { display: flex; gap: 6px; overflow-x: auto; padding: 8px 0 10px; scrollbar-width: none; }
   .chips::-webkit-scrollbar { display: none; }
   .chips .chip { box-shadow: 0 1px 4px rgba(0, 0, 0, 0.1); }
@@ -572,7 +585,8 @@ const inMap = pins.filter((p) => p.lat != null).length;
   .mapp[data-mode="list"] .panel { top: 0; height: auto; border-radius: 0; box-shadow: none; overflow-y: auto; cursor: auto; padding-top: calc(max(12px, env(safe-area-inset-top)) + 98px); padding-bottom: 96px; }
   .mapp[data-mode="list"] .grab { display: none; }
   .mapp[data-mode="list"] .otop { background: var(--bg); }
-  .mapp[data-mode="list"] .topbar { box-shadow: none; background: var(--neutral); }
+  .mapp[data-mode="list"] .topbar { box-shadow: none; }
+  .mapp[data-mode="list"] .dayseg { box-shadow: none; }
   .mapp[data-mode="list"] .chips .chip { box-shadow: none; }
   .mapp[data-mode="list"] :is(.cards, .mctl) { display: none; }
   .lhead { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 8px 12px 0 20px; }
@@ -632,8 +646,8 @@ const inMap = pins.filter((p) => p.lat != null).length;
   @media (min-width: 900px) {
     .map { left: 400px; }
     .otop { right: auto; width: 400px; padding: 16px 16px 0; background: var(--bg); }
-    .topbar { box-shadow: none; background: var(--neutral); }
-    .chips .chip { box-shadow: none; }
+    .topbar { box-shadow: none; }
+    .chips .chip, .dayseg { box-shadow: none; }
     .panel, .has-sel .panel, .mapp[data-mode="list"] .panel { top: 0; bottom: 0; right: auto; width: 400px; height: auto; border-radius: 0; box-shadow: none; overflow-y: auto; cursor: auto; border-right: 1px solid var(--line); padding-top: 128px; padding-bottom: 24px; display: block; }
     .grab, .tomap, .mapp[data-mode="list"] .tomap { display: none; }
     .lstats, .mapp[data-mode="list"] .lstats { display: flex; }

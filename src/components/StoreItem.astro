@@ -28,7 +28,11 @@ const photo = s.photos?.[0];
         <span class="pr unk">요금 정보 없음</span>
       )}
     </span>
-    {photo && <img class="th" src={photo.src} alt={photo.alt} width="72" height="72" loading="lazy" decoding="async" />}
+    {photo ? (
+      <img class="th" src={photo.src} alt={photo.alt} width="72" height="72" loading="lazy" decoding="async" />
+    ) : (
+      <span class="th none" aria-hidden="true"><svg width="20" height="20" viewBox="0 0 20 20"><rect x="2.5" y="3.5" width="15" height="13" rx="2" stroke="currentColor" stroke-width="1.4" fill="none"/><circle cx="7" cy="8" r="1.4" fill="currentColor"/><path d="M3 14.5l4.5-4 3 2.5 2.5-2 4 3.5" stroke="currentColor" stroke-width="1.4" fill="none" stroke-linejoin="round"/></svg>이미지 없음</span>
+    )}
   </a>
 </li>
 
@@ -48,5 +52,6 @@ const photo = s.photos?.[0];
   .p2 { font-size: 13px; color: var(--faint); margin-left: 4px; }
   .pr.unk { font-size: 14px; color: var(--faint); }
   .th { flex: none; width: 72px; height: 72px; border-radius: var(--radius); object-fit: cover; background: var(--neutral); }
+  .th.none { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; font-size: 11px; color: var(--faint); }
   .item > a:hover .nm strong { text-decoration: underline; }
 </style>

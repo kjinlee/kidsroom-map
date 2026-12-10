@@ -65,8 +65,10 @@ const env = import.meta.env as Record<string, string | undefined>;
 export async function createMap(el: HTMLElement, center: [number, number], zoom: number): Promise<MapApi> {
   const naverKey = env.PUBLIC_NAVER_MAP_KEY_ID;
   const kakaoKey = env.PUBLIC_KAKAO_MAP_KEY;
-  if (naverKey) {
-    try { return await naverMap(el, center, zoom, naverKey, env.PUBLIC_NAVER_MAP_STYLE_ID); }
+  let naverFailed = false;
+  try { naverFailed = sessionStorage.getItem('krm-naver-fail') === '1'; } catch {}
+  if (naverKey && !naverFailed) {
+    try { return await naverMap(el, center, zoom, naverKey, env.PUBLIC_NAVER_MAP_STYLE_ID, env.PUBLIC_NAVER_GEOCODER === '1'); }
     catch (e) { console.warn('네이버 지도를 불러오지 못해 기본 지도로 바꿉니다.', e); }
   }
   if (kakaoKey) {
@@ -153,9 +155,16 @@ async function leafletMap(el: HTMLElement, center: [number, number], zoom: numbe
 // ---------------- 네이버 지도 ----------------
 declare global { interface Window { naver: any; kakao: any } }
 
-async function naverMap(el: HTMLElement, center: [number, number], zoom: number, key: string, styleId?: string): Promise<MapApi> {
+async function naverMap(el: HTMLElement, center: [number, number], zoom: number, key: string, styleId?: string, geocoder = false): Promise<MapApi> {
+  // 인증 실패(키·서비스 URL·API 선택 문제) 시: 이번 방문 동안은 기본 지도로 다시 열기
+  (window as any).navermap_authFailure = () => {
+    console.warn('네이버 지도 인증 실패: Client ID, Web 서비스 URL, Dynamic Map 선택을 확인하세요.');
+    try { sessionStorage.setItem('krm-naver-fail', '1'); } catch {}
+    location.reload();
+  };
   if (!window.naver?.maps) {
-    await loadScript(`https://oapi.map.naver.com/openapi/v3/maps.js?ncpKeyId=${encodeURIComponent(key)}&submodules=${styleId ? 'gl,geocoder' : 'geocoder'}`);
+    const sub = [styleId && 'gl', geocoder && 'geocoder'].filter(Boolean).join(',');
+    await loadScript(`https://oapi.map.naver.com/openapi/v3/maps.js?ncpKeyId=${encodeURIComponent(key)}${sub ? `&submodules=${sub}` : ''}`);
   }
   const N = window.naver.maps;
   const desk = window.matchMedia('(min-width: 900px)').matches;

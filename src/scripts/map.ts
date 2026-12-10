@@ -62,19 +62,45 @@ function wrap(node: HTMLElement) {
 
 const env = import.meta.env as Record<string, string | undefined>;
 
+// 진단 모드: 주소 뒤에 ?debug=1 → 지도 불러오는 과정을 화면에 표시 (휴대폰에서 원인 확인용)
+const DEBUG = typeof location !== 'undefined' && new URLSearchParams(location.search).has('debug');
+let dbgBox: HTMLElement | null = null;
+export function dbg(msg: string) {
+  if (!DEBUG) return;
+  if (!dbgBox) {
+    dbgBox = document.createElement('pre');
+    dbgBox.style.cssText = 'position:fixed;left:8px;right:8px;top:8px;z-index:99999;margin:0;padding:10px;max-height:45vh;overflow:auto;background:rgba(0,0,0,.85);color:#7CFC9A;font:12px/1.5 ui-monospace,monospace;border-radius:8px;white-space:pre-wrap;word-break:break-all';
+    document.body.append(dbgBox);
+  }
+  dbgBox.textContent += `${new Date().toLocaleTimeString('ko-KR')} ${msg}\n`;
+}
+if (DEBUG) {
+  try { sessionStorage.removeItem('krm-naver-fail'); } catch {}
+  window.addEventListener('error', (e) => {
+    const t = e.target as HTMLElement | null;
+    if (t && t.tagName === 'SCRIPT') dbg('스크립트 못 받음: ' + ((t as HTMLScriptElement).src || '').split('?')[0]);
+    else if (e.message) dbg('오류: ' + e.message + (e.filename ? ` (${e.filename.split('/').pop()}:${e.lineno})` : ''));
+  }, true);
+  window.addEventListener('unhandledrejection', (e) => dbg('오류(promise): ' + String((e as PromiseRejectionEvent).reason)));
+}
+
 export async function createMap(el: HTMLElement, center: [number, number], zoom: number): Promise<MapApi> {
   const naverKey = env.PUBLIC_NAVER_MAP_KEY_ID;
   const kakaoKey = env.PUBLIC_KAKAO_MAP_KEY;
   let naverFailed = false;
   try { naverFailed = sessionStorage.getItem('krm-naver-fail') === '1'; } catch {}
+  dbg(`주소 ${location.host}${location.pathname}`);
+  dbg(`네이버 키 ${naverKey ? `있음 (${naverKey.length}자, ${naverKey.slice(0, 3)}…)` : '없음'} · 지오코더 ${env.PUBLIC_NAVER_GEOCODER === '1' ? '켬' : '끔'} · 스타일 ${env.PUBLIC_NAVER_MAP_STYLE_ID ? '있음' : '없음'}`);
+  if (naverFailed) dbg('이번 방문에서 네이버 인증 실패 기록 있음 → 기본 지도');
   if (naverKey && !naverFailed) {
     try { return await naverMap(el, center, zoom, naverKey, env.PUBLIC_NAVER_MAP_STYLE_ID, env.PUBLIC_NAVER_GEOCODER === '1'); }
-    catch (e) { console.warn('네이버 지도를 불러오지 못해 기본 지도로 바꿉니다.', e); }
+    catch (e) { console.warn('네이버 지도를 불러오지 못해 기본 지도로 바꿉니다.', e); dbg('네이버 지도 실패: ' + String((e as Error)?.message || e)); }
   }
   if (kakaoKey) {
     try { return await kakaoMap(el, center, zoom, kakaoKey); }
     catch (e) { console.warn('카카오맵을 불러오지 못해 기본 지도로 바꿉니다.', e); }
   }
+  dbg('기본 지도(오픈스트리트맵) 사용');
   return leafletMap(el, center, zoom);
 }
 
@@ -159,12 +185,17 @@ async function naverMap(el: HTMLElement, center: [number, number], zoom: number,
   // 인증 실패(키·서비스 URL·API 선택 문제) 시: 이번 방문 동안은 기본 지도로 다시 열기
   (window as any).navermap_authFailure = () => {
     console.warn('네이버 지도 인증 실패: Client ID, Web 서비스 URL, Dynamic Map 선택을 확인하세요.');
+    dbg('네이버 인증 실패 (navermap_authFailure). Client ID · Web 서비스 URL · Dynamic Map 선택 확인');
+    if (DEBUG) return;
     try { sessionStorage.setItem('krm-naver-fail', '1'); } catch {}
     location.reload();
   };
   if (!window.naver?.maps) {
     const sub = [styleId && 'gl', geocoder && 'geocoder'].filter(Boolean).join(',');
-    await loadScript(`https://oapi.map.naver.com/openapi/v3/maps.js?ncpKeyId=${encodeURIComponent(key)}${sub ? `&submodules=${sub}` : ''}`);
+    const url = `https://oapi.map.naver.com/openapi/v3/maps.js?ncpKeyId=${encodeURIComponent(key)}${sub ? `&submodules=${sub}` : ''}`;
+    dbg('네이버 스크립트 요청: ' + url.replace(key, key.slice(0, 3) + '…'));
+    await loadScript(url);
+    dbg('네이버 스크립트 받음 · naver.maps ' + (window.naver?.maps ? '있음' : '없음'));
   }
   const N = window.naver.maps;
   const desk = window.matchMedia('(min-width: 900px)').matches;
@@ -178,6 +209,9 @@ async function naverMap(el: HTMLElement, center: [number, number], zoom: number,
   };
   if (styleId) { opts.gl = true; opts.customStyleId = styleId; }
   const map = new N.Map(el, opts);
+  dbg('네이버 지도 생성 완료');
+  N.Event.once?.(map, 'init', () => dbg('네이버 지도 init 이벤트'));
+  N.Event.once?.(map, 'tilesloaded', () => dbg('네이버 지도 타일 표시됨 ✓'));
   let markers: any[] = [];
   const ps = pinStore();
   return {

@@ -8,12 +8,17 @@ export type Mode = 'wd' | 'we';
 export type Pad = [number, number, number, number]; // 위, 오른쪽, 아래, 왼쪽
 export interface Pin {
   id: string; name: string; short: string; lat: number; lng: number;
-  wd: [number, number] | null; we: [number, number] | null;
+  /** 말풍선 글자 (예: "16,000", "56,000~"). null 이면 요금 미확인 */
+  text: string | null;
+  /** 화면읽기용 설명 */
+  aria?: string;
 }
 export interface View { lat: number; lng: number; zoom: number }
 export interface MapApi {
   kind: 'naver' | 'kakao' | 'leaflet';
-  setPins(pins: Pin[], mode: Mode, lowIds: Set<string>, onClick: (id: string) => void): void;
+  setPins(pins: Pin[], lowIds: Set<string>, onClick: (id: string) => void): void;
+  /** 주소 → 좌표 (네이버 지도 + Geocoding 사용 설정일 때만) */
+  geocode?(address: string): Promise<{ lat: number; lng: number } | null>;
   highlight(id: string | null): void;
   hover(id: string | null): void;
   fit(pins: Pin[], pad: Pad): void;
@@ -25,23 +30,18 @@ export interface MapApi {
   setView(v: View): void;
 }
 
-/** 14000 → 1.4만, 12500 → 1.25만 */
-export const shortPrice = (n: number) => (n / 10000).toFixed(n % 1000 === 0 ? 1 : 2) + '만';
-
-/** 가격 마커 버튼: 말풍선(가격) + 매장명 */
-export function pinEl(p: Pin, mode: Mode, low: boolean): HTMLButtonElement {
-  const r = p[mode];
+/** 가격 마커 버튼: 말풍선(금액) + 매장명 */
+export function pinEl(p: Pin, low: boolean): HTMLButtonElement {
   const el = document.createElement('button');
   el.type = 'button';
-  el.className = 'ppin' + (r ? '' : ' unk') + (low ? ' low' : '');
+  el.className = 'ppin' + (p.text ? '' : ' unk') + (low ? ' low' : '');
   el.dataset.id = p.id;
-  const day = mode === 'wd' ? '평일' : '주말';
-  el.setAttribute('aria-label', `${p.name}, ${r ? `${day} 30분 ${r[0].toLocaleString('ko-KR')}원${r[0] !== r[1] ? '부터' : ''}` : '요금 미확인'}${low ? ', 최저' : ''}`);
+  el.setAttribute('aria-label', `${p.name}, ${p.aria ?? p.text ?? '요금 미확인'}${low ? ', 최저' : ''}`);
   const pb = document.createElement('span');
   pb.className = 'pb';
   if (low) { const l = document.createElement('span'); l.className = 'pl'; l.textContent = '최저'; pb.append(l); }
   const b = document.createElement('b');
-  b.textContent = r ? r[0].toLocaleString('ko-KR') + (r[0] !== r[1] ? '~' : '') : '요금 미확인';
+  b.textContent = p.text ?? '요금 미확인';
   pb.append(b);
   const n = document.createElement('span');
   n.className = 'pn';
@@ -116,10 +116,10 @@ async function leafletMap(el: HTMLElement, center: [number, number], zoom: numbe
   const ps = pinStore();
   return {
     kind: 'leaflet',
-    setPins(pins, mode, lowIds, onClick) {
+    setPins(pins, lowIds, onClick) {
       layer.clearLayers(); ps.clear();
       for (const p of pins) {
-        const node = pinEl(p, mode, lowIds.has(p.id));
+        const node = pinEl(p, lowIds.has(p.id));
         node.addEventListener('click', (e) => { e.stopPropagation(); onClick(p.id); });
         ps.set(p.id, node);
         L.marker([p.lat, p.lng], {
@@ -155,7 +155,7 @@ declare global { interface Window { naver: any; kakao: any } }
 
 async function naverMap(el: HTMLElement, center: [number, number], zoom: number, key: string, styleId?: string): Promise<MapApi> {
   if (!window.naver?.maps) {
-    await loadScript(`https://oapi.map.naver.com/openapi/v3/maps.js?ncpKeyId=${encodeURIComponent(key)}${styleId ? '&submodules=gl' : ''}`);
+    await loadScript(`https://oapi.map.naver.com/openapi/v3/maps.js?ncpKeyId=${encodeURIComponent(key)}&submodules=${styleId ? 'gl,geocoder' : 'geocoder'}`);
   }
   const N = window.naver.maps;
   const desk = window.matchMedia('(min-width: 900px)').matches;
@@ -173,10 +173,10 @@ async function naverMap(el: HTMLElement, center: [number, number], zoom: number,
   const ps = pinStore();
   return {
     kind: 'naver',
-    setPins(pins, mode, lowIds, onClick) {
+    setPins(pins, lowIds, onClick) {
       markers.forEach((m) => m.setMap(null)); markers = []; ps.clear();
       for (const p of pins) {
-        const node = pinEl(p, mode, lowIds.has(p.id));
+        const node = pinEl(p, lowIds.has(p.id));
         ps.set(p.id, node);
         const m = new N.Marker({ position: new N.LatLng(p.lat, p.lng), map, icon: { content: wrap(node), anchor: new N.Point(0, 0) } });
         N.Event.addListener(m, 'click', () => onClick(p.id));
@@ -204,6 +204,13 @@ async function naverMap(el: HTMLElement, center: [number, number], zoom: number,
     resize: () => N.Event.trigger(map, 'resize'),
     getView: () => { const c = map.getCenter(); return { lat: c.lat(), lng: c.lng(), zoom: map.getZoom() }; },
     setView: (v) => { map.setCenter(new N.LatLng(v.lat, v.lng)); map.setZoom(v.zoom, false); },
+    geocode: (address) => new Promise((res) => {
+      if (!N.Service?.geocode) { res(null); return; }
+      N.Service.geocode({ query: address }, (status: any, r: any) => {
+        const a = status === N.Service.Status.OK ? r?.v2?.addresses?.[0] : null;
+        res(a ? { lat: Number(a.y), lng: Number(a.x) } : null);
+      });
+    }),
   };
 }
 
@@ -218,10 +225,10 @@ async function kakaoMap(el: HTMLElement, center: [number, number], zoom: number,
   const ps = pinStore();
   return {
     kind: 'kakao',
-    setPins(pins, mode, lowIds, onClick) {
+    setPins(pins, lowIds, onClick) {
       overlays.forEach((o) => o.setMap(null)); overlays = []; ps.clear();
       for (const p of pins) {
-        const node = pinEl(p, mode, lowIds.has(p.id));
+        const node = pinEl(p, lowIds.has(p.id));
         node.addEventListener('click', () => onClick(p.id));
         ps.set(p.id, node);
         overlays.push(new kakao.maps.CustomOverlay({ position: new kakao.maps.LatLng(p.lat, p.lng), content: wrap(node), xAnchor: 0, yAnchor: 0, clickable: true, map }));

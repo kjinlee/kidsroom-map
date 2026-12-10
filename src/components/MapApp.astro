@@ -1,12 +1,13 @@
 ---
-// 지도 앱 화면 (시안 v6 · 네이버/카카오맵 문법)
-// - 휴대폰: 지도 + 아래 목록 시트(끌어올리거나 누르면 목록 펼침), 마커를 누르면 매장 카드
+// 지도 앱 화면 (시안 v15 A)
+// - 휴대폰: 지도 + 아래 목록 시트(끌어올리면 목록 펼침, 손가락을 따라 움직임), 마커를 누르면 매장 카드
 // - PC: 왼쪽 목록 패널 + 오른쪽 지도
+// 금액은 "우리 가족 예상 총액"(아이·보호자·시간·요일)으로 비교. 서버 기본값은 아이 1 · 보호자 1 · 2시간 · 평일.
 // 목록·요약·FAQ는 서버에서 HTML 로 그려서 검색엔진이 그대로 읽습니다.
 import { link } from '../lib/paths';
 import { ICON, LOGO } from '../lib/icons';
 import { SITE } from '../config';
-import { type Store, type Area, per30, toClient, areaStats, num } from '../lib/data';
+import { type Store, type Area, KINDS, toClient, areaStats, byTotal, num } from '../lib/data';
 import Item from './StoreItem.astro';
 import AdSlot from './AdSlot.astro';
 import SearchOverlay from './SearchOverlay.astro';
@@ -18,13 +19,9 @@ const { stores, center, zoom, mapLabel, area } = Astro.props;
 const areaName = area?.name ?? '전체';
 const pins = toClient(stores);
 const st = areaStats(stores);
-
-// 서버 기본 정렬: 평일 가격순 (요금 미확인은 마지막)
-const wdv = (s: Store) => per30(s, 'weekday')?.[0] ?? Infinity;
-const sorted = [...stores].sort((a, b) => wdv(a) - wdv(b));
-const minWd = Math.min(...stores.map(wdv));
-const quick = [['park', '무료 주차'], ['open24', '24시간'], ['party', '단독 대관'], ['water', '워터룸']];
-const inMap = pins.filter((p) => p.lat != null).length;
+const sorted = byTotal(stores);
+const minId = st.cheapest?.s.slug;
+const minV = st.cheapest?.v;
 ---
 <div class="mapp" data-app data-mode="map" data-center={JSON.stringify(center)} data-zoom={zoom} data-area={area?.slug ?? 'all'} data-area-name={areaName}>
   <div class="map" data-map role="region" aria-label={mapLabel}></div>
@@ -35,13 +32,24 @@ const inMap = pins.filter((p) => p.lat != null).length;
       <button type="button" class="sq" data-open-search><Fragment set:html={ICON.search} /><span>{area ? `${areaName} 검색` : '동네 검색'}</span></button>
       <button type="button" class="savedb" data-saved-only aria-pressed="false" aria-label="저장한 곳만 보기"><Fragment set:html={ICON.heart} /><span class="scnt num" data-saved-count hidden></span></button>
     </div>
-    <div class="chips" role="toolbar" aria-label="조건">
-      <div class="seg dayseg" role="group" aria-label="가격 기준 요일">
+    <div class="chips" role="toolbar" aria-label="분류">
+      <div class="dd">
+        <button type="button" class="chip ddb" data-dd aria-haspopup="menu" aria-expanded="false">놀거리<Fragment set:html={ICON.chevDown} /></button>
+        <div class="ddm" data-ddm role="menu" hidden>
+          <button type="button" role="menuitemradio" aria-checked="true"><b>놀거리</b><small>키즈카페 · 실내 · 공원 · 도서관</small><Fragment set:html={ICON.check} /></button>
+          <button type="button" role="menuitemradio" aria-checked="false" disabled><b>편의시설</b><small>수유실 · 유아의자 · 기저귀대 · 준비 중</small></button>
+        </div>
+      </div>
+      <span class="vdiv" aria-hidden="true"></span>
+      <button type="button" class="chip" aria-pressed="true">키즈카페</button>
+    </div>
+    <div class="chips c2" role="toolbar" aria-label="비교 조건">
+      <button type="button" class="chip cchip num" data-open-cond aria-haspopup="dialog"><span data-cond-label>아이 1 · 보호자 1 · 2시간</span><Fragment set:html={ICON.chevDown} /></button>
+      <div class="seg dayseg" role="group" aria-label="요일">
         <button type="button" data-day="wd" aria-pressed="true">평일</button>
         <button type="button" data-day="we" aria-pressed="false">주말</button>
       </div>
-      <button type="button" class="chip fchip" data-open-filter aria-haspopup="dialog"><Fragment set:html={ICON.filter} />필터<span class="cnt num" data-fcount hidden></span></button>
-      {quick.map(([k, l]) => <button type="button" class="chip" data-f={k} aria-pressed="false">{l}</button>)}
+      <button type="button" class="chip fchip" data-open-filter aria-haspopup="dialog">종류<span class="cnt num" data-fcount hidden></span><Fragment set:html={ICON.chevDown} /></button>
     </div>
   </div>
 
@@ -50,41 +58,41 @@ const inMap = pins.filter((p) => p.lat != null).length;
     <button type="button" class="fbtn" data-locate aria-label="내 위치로 이동"><Fragment set:html={ICON.locate} /></button>
   </div>
 
-  <div class="cards" data-cards hidden></div>
+  <div class="cards" data-cards></div>
 
-  <aside class="panel" data-panel aria-label={`${areaName} 키즈룸 목록`}>
+  <aside class="panel" data-panel aria-label={`${areaName} 키즈카페 목록`}>
     <div class="grab" data-grab aria-hidden="true"><span></span></div>
     <div class="lhead">
       <div class="lt"><slot name="intro" /><span class="lcount num" data-lcount>{stores.length}</span></div>
       <label class="sort"><span class="sr">정렬</span>
         <select data-sort>
-          <option value="price">낮은 가격순</option>
+          <option value="price">총액 낮은 순</option>
           <option value="near">가까운순</option>
           <option value="name">이름순</option>
         </select>
       </label>
     </div>
-    <p class="lsub num" data-sum>평일 30분 기준, 지도 안 {inMap}곳</p>
+    <p class="lsub num" data-sum>아이 1 · 보호자 1 · 2시간 · 평일</p>
     <div class="lact" data-sum-act></div>
     <div class="lstats num" data-lstats>
-      <div><small data-ls-l1>평일 30분 최저</small><b data-ls-min>{st.cheapest ? `${num(st.cheapest.v)}원` : '–'}</b></div>
-      <div><small data-ls-l2>평일 30분 평균</small><b data-ls-avg>{st.avgWeekday ? `${num(st.avgWeekday)}원` : '–'}</b></div>
+      <div><small>최저</small><b data-ls-min>{minV != null ? `${num(minV)}원` : '–'}</b></div>
+      <div><small>평균</small><b data-ls-avg>{st.avg ? `${num(st.avg)}원` : '–'}</b></div>
     </div>
     <ol class="list" data-list>
-      {sorted.map((s) => <Item s={s} low={wdv(s) === minWd && minWd !== Infinity} />)}
+      {sorted.map((s) => <Item s={s} low={s.slug === minId} />)}
     </ol>
     <div class="lempty" data-lempty hidden>
-      <p>조건에 맞는 키즈룸 없음</p>
+      <p>조건에 맞는 곳 없음</p>
       <button type="button" class="btn" data-reset><Fragment set:html={ICON.reset} />필터 초기화</button>
     </div>
     <AdSlot slot={import.meta.env.PUBLIC_ADSENSE_SLOT_LIST} />
     <details class="seo">
-      <summary>{areaName} 요금 정보 · 자주 묻는 질문</summary>
+      <summary>{areaName} 키즈카페 요금 정리 · 자주 묻는 질문</summary>
       <div class="seo-body"><slot /></div>
     </details>
     <AdSlot slot={import.meta.env.PUBLIC_ADSENSE_SLOT_LIST} />
     <footer class="pfoot">
-      <p>매장 공개 요금 기준, 30분 환산. 예약 전 매장 확인 필요.</p>
+      <p>입장료 합계 기준 · 음료·양말·주차 제외 · 방문 전 매장 확인</p>
       <nav>
         <a href={link('/about/')}>사이트 소개</a>
         <a href={link('/privacy/')}>개인정보처리방침</a>
@@ -99,24 +107,17 @@ const inMap = pins.filter((p) => p.lat != null).length;
     <div class="fs-back" data-fs-close></div>
     <div class="fs-panel" role="dialog" aria-modal="true" aria-labelledby="fs-title">
       <span class="fs-handle" aria-hidden="true"></span>
-      <div class="fs-head"><h2 id="fs-title">필터</h2><button type="button" class="ib" data-fs-close aria-label="필터 닫기"><Fragment set:html={ICON.close} /></button></div>
+      <div class="fs-head"><h2 id="fs-title">종류 · 시설</h2><button type="button" class="ib" data-fs-close aria-label="필터 닫기"><Fragment set:html={ICON.close} /></button></div>
       <div class="fs-body">
-        <section><h3>가격 기준 <small>30분 요금</small></h3>
-          <div class="seg big" role="group" aria-label="가격 기준 요일"><button type="button" data-fs-day="wd" aria-pressed="true">평일</button><button type="button" data-fs-day="we" aria-pressed="false">주말</button></div>
+        <section><h3>종류</h3>
+          <div class="opts">{KINDS.map((k) => <button type="button" class="chip opt" data-fsk={k} aria-pressed="false">{k}</button>)}</div>
         </section>
-        <section><h3>30분 가격</h3>
-          <div class="opts" role="radiogroup" aria-label="30분 가격">
-            {[['0', '전체'], ['15000', '1.5만 이하'], ['20000', '2만 이하'], ['25000', '2.5만 이하']].map(([v, l]) => (
-              <button type="button" class="chip opt" role="radio" data-cap={v} aria-checked={v === '0' ? 'true' : 'false'}>{l}</button>
-            ))}
-          </div>
-        </section>
-        <section><h3>운영</h3><div class="opts"><button type="button" class="chip opt" data-fsf="open24" aria-pressed="false">24시간</button></div></section>
-        <section><h3>시설 · 이용</h3>
+        <section><h3>시설 · 운영</h3>
           <div class="opts">
             <button type="button" class="chip opt" data-fsf="park" aria-pressed="false">무료 주차</button>
             <button type="button" class="chip opt" data-fsf="party" aria-pressed="false">단독 대관</button>
             <button type="button" class="chip opt" data-fsf="water" aria-pressed="false">워터룸</button>
+            <button type="button" class="chip opt" data-fsf="open24" aria-pressed="false">24시간</button>
           </div>
         </section>
         <p class="fs-note">미확인 정보는 조건 미충족으로 처리</p>
@@ -128,6 +129,29 @@ const inMap = pins.filter((p) => p.lat != null).length;
     </div>
   </div>
 
+  <div class="fs" data-cs hidden>
+    <div class="fs-back" data-cs-close></div>
+    <div class="fs-panel" role="dialog" aria-modal="true" aria-labelledby="cs-title">
+      <span class="fs-handle" aria-hidden="true"></span>
+      <div class="fs-head"><h2 id="cs-title">비교 조건</h2><button type="button" class="ib" data-cs-close aria-label="닫기"><Fragment set:html={ICON.close} /></button></div>
+      <div class="fs-body">
+        <section class="stp"><h3>아이</h3><div class="stepper"><button type="button" data-step="k" data-d="-1" aria-label="아이 한 명 빼기">−</button><b class="num" data-v="k">1</b><button type="button" data-step="k" data-d="1" aria-label="아이 한 명 더하기">+</button></div></section>
+        <section class="stp"><h3>보호자</h3><div class="stepper"><button type="button" data-step="g" data-d="-1" aria-label="보호자 한 명 빼기">−</button><b class="num" data-v="g">1</b><button type="button" data-step="g" data-d="1" aria-label="보호자 한 명 더하기">+</button></div></section>
+        <section><h3>이용 시간</h3>
+          <div class="segs">{[1, 2, 3, 4].map((h) => <button type="button" data-ch={h} aria-pressed={h === 2 ? 'true' : 'false'}>{h}시간</button>)}</div>
+        </section>
+        <section><h3>요일</h3>
+          <div class="segs"><button type="button" data-cd="wd" aria-pressed="true">평일</button><button type="button" data-cd="we" aria-pressed="false">주말·공휴일</button></div>
+        </section>
+        <p class="fs-note">입장료 합계 · 음료·양말·주차 제외 · 영아 할인 미반영</p>
+      </div>
+      <div class="fs-foot">
+        <button type="button" class="btn" data-cs-reset><Fragment set:html={ICON.reset} />초기화</button>
+        <button type="button" class="btn btn-primary fs-apply num" data-cs-apply>비교</button>
+      </div>
+    </div>
+  </div>
+
   <SearchOverlay />
   <RouteSheet />
   <script type="application/json" data-pins is:inline set:html={JSON.stringify(pins)}></script>
@@ -135,14 +159,15 @@ const inMap = pins.filter((p) => p.lat != null).length;
 </div>
 
 <script>
-  import { createMap, type Mode, type Pad, type MapApi } from '../scripts/map';
+  import { createMap, type Pad, type MapApi, type Pin } from '../scripts/map';
   import type { ClientStore } from '../lib/data';
+  import { estimate, comparable, condLabel, dayLabel, DEFAULT_COND, type Cond, type DayKey, type Estimate } from '../lib/fee';
   import { savedIds, paintSaves, paintDistances, distanceM, fmtDist, paintHours } from '../scripts/places';
 
   type F = 'open24' | 'party' | 'park' | 'water';
   type GeoStore = ClientStore & { lat: number; lng: number };
-  const won = (n: number) => n.toLocaleString('ko-KR') + '원';
-  const dayName = (d: Mode) => (d === 'wd' ? '평일' : '주말');
+  const n = (v: number) => v.toLocaleString('ko-KR');
+  const won = (v: number) => n(v) + '원';
 
   async function init(root: HTMLElement) {
     const all: ClientStore[] = JSON.parse(root.querySelector('[data-pins]')!.textContent || '[]');
@@ -153,19 +178,21 @@ const inMap = pins.filter((p) => p.lat != null).length;
     const $ = <T extends Element = HTMLElement>(sel: string) => root.querySelector<T>(sel)!;
     const listEl = $<HTMLOListElement>('[data-list]');
     const items = [...listEl.querySelectorAll<HTMLLIElement>('.item')];
+    const liOf = new Map(items.map((li) => [li.dataset.id!, li]));
     const sortSel = $<HTMLSelectElement>('[data-sort]');
     const cardsEl = $('[data-cards]');
     const panel = $('[data-panel]');
+    const otop = $('.otop');
     const icons: Record<string, string> = {};
     $<HTMLTemplateElement>('template[data-icons]').content.querySelectorAll<HTMLElement>('i').forEach((i) => (icons[i.dataset.k!] = i.innerHTML));
 
     // ---------- 상태 (상세에 다녀와도 그대로) ----------
-    const SKEY = `krm-state-${areaKey}`;
+    const SKEY = `krm-state2-${areaKey}`;
     const st = {
       mode: 'map' as 'map' | 'list',
-      day: 'wd' as Mode,
+      cond: { ...DEFAULT_COND } as Cond,
       f: new Set<F>(),
-      cap: 0,
+      kinds: new Set<string>(),
       sort: 'price',
       sel: null as string | null,
       view: null as null | { lat: number; lng: number; zoom: number },
@@ -174,56 +201,71 @@ const inMap = pins.filter((p) => p.lat != null).length;
     };
     let me: { lat: number; lng: number } | null = null;
     try {
-      if (localStorage.getItem('krm-day') === 'we') st.day = 'we';
+      const c = JSON.parse(localStorage.getItem('krm-cond') || 'null');
+      if (c) st.cond = { ...DEFAULT_COND, ...c };
       const s = JSON.parse(sessionStorage.getItem(SKEY) || 'null');
-      if (s) { Object.assign(st, { mode: s.mode, day: s.day, cap: s.cap, sort: s.sort === 'near' ? 'price' : s.sort, sel: s.sel, view: s.view, scroll: s.scroll, savedOnly: !!s.savedOnly }); st.f = new Set(s.f); }
+      if (s) { Object.assign(st, { mode: s.mode, sort: s.sort === 'near' ? 'price' : s.sort, sel: s.sel, view: s.view, scroll: s.scroll, savedOnly: !!s.savedOnly }); st.f = new Set(s.f); st.kinds = new Set(s.kinds); }
     } catch {}
     let map: MapApi | null = null;
     const save = () => {
       try {
-        sessionStorage.setItem(SKEY, JSON.stringify({ ...st, f: [...st.f], view: map ? map.getView() : st.view, scroll: panel.scrollTop }));
-        localStorage.setItem('krm-day', st.day);
+        sessionStorage.setItem(SKEY, JSON.stringify({ ...st, f: [...st.f], kinds: [...st.kinds], view: map ? map.getView() : st.view, scroll: panel.scrollTop }));
+        localStorage.setItem('krm-cond', JSON.stringify(st.cond));
       } catch {}
     };
 
+    // ---------- 금액 ----------
+    let cache = new Map<string, Estimate>();
+    let cacheKey = '';
+    const E = (s: ClientStore) => {
+      const key = JSON.stringify(st.cond);
+      if (key !== cacheKey) { cache = new Map(); cacheKey = key; }
+      let e = cache.get(s.id);
+      if (!e) { e = estimate(s.fee as any, st.cond); cache.set(s.id, e); }
+      return e;
+    };
+    const val = (s: ClientStore) => { const e = E(s); return comparable(s.fee as any, e) ? e.t! : Infinity; };
+    const totalText = (s: ClientStore) => { const e = E(s); return s.fee && (s.fee as any).model === 'free' ? '무료' : e.t == null ? null : n(e.t) + (e.hi ? '~' : ''); };
+
     // ---------- 조건 ----------
-    const price = (s: ClientStore, day: Mode = st.day) => (day === 'wd' ? s.wd : s.we);
     let saved = savedIds();
-    const passes = (s: ClientStore, f = st.f, cap = st.cap, day = st.day) => {
+    const passes = (s: ClientStore, f = st.f, kinds = st.kinds) => {
       if (st.savedOnly && !saved.has(s.id)) return false;
+      if (kinds.size && !kinds.has(s.kind)) return false;
       for (const k of f) if (!s.f[k]) return false;
-      if (cap) { const p = price(s, day); if (!p || p[0] > cap) return false; }
       return true;
     };
     const filtered = () => all.filter((s) => passes(s));
-    const activeCount = () => st.f.size + (st.cap ? 1 : 0);
-    const distOf = (li: HTMLLIElement) => (me && li.dataset.lat ? distanceM(me, { lat: Number(li.dataset.lat), lng: Number(li.dataset.lng) }) : Infinity);
+    const activeCount = () => st.f.size + st.kinds.size;
+    const distOf = (s: ClientStore) => (me && s.lat != null ? distanceM(me, { lat: s.lat, lng: s.lng! }) : Infinity);
     const geoOf = (list: ClientStore[]) => list.filter((s): s is GeoStore => s.lat != null && s.lng != null);
     const minIds = (list: ClientStore[]) => {
-      const vals = list.map((s) => price(s)?.[0]).filter((v): v is number => v != null);
+      const vals = list.map(val).filter((v) => v !== Infinity);
       if (!vals.length) return new Set<string>();
       const m = Math.min(...vals);
-      return new Set(list.filter((s) => price(s)?.[0] === m).map((s) => s.id));
+      return new Set(list.filter((s) => val(s) === m).map((s) => s.id));
     };
     const rankOf = (s: ClientStore) => {
-      const v = price(s)?.[0];
-      if (v == null) return null;
-      const vals = all.map((o) => price(o)?.[0]).filter((x): x is number => x != null);
+      const v = val(s);
+      if (v === Infinity) return null;
+      const vals = all.map(val).filter((x) => x !== Infinity);
       return { rank: vals.filter((x) => x < v).length + 1, of: vals.length };
     };
+    const condText = () => `${condLabel(st.cond)} · ${dayLabel(st.cond.day)}`;
 
     // ---------- 지도 ----------
     const m: MapApi = await createMap($('[data-map]'), JSON.parse(root.dataset.center!), Number(root.dataset.zoom));
     map = m;
-    const pad = (): Pad => (desk.matches ? [80, 60, st.sel ? 300 : 50, 40] : [120, 56, st.sel ? 310 : 300, 56]);
+    const pad = (): Pad => (desk.matches ? [80, 60, st.sel ? 300 : 50, 40] : [otop.offsetHeight + 16, 56, st.sel ? 330 : 300, 56]);
     let pinKey = '';
+    const toPin = (s: GeoStore): Pin => ({ id: s.id, name: s.name, short: s.short, lat: s.lat, lng: s.lng, text: totalText(s), aria: totalText(s) ? `${condText()} 예상 ${totalText(s)}원` : '요금 미확인' });
     const drawPins = () => {
       const geo = geoOf(filtered());
       const low = minIds(geo.filter((s) => m.inView(s.lat, s.lng)));
-      const key = st.day + '|' + geo.map((s) => s.id).join(',') + '|' + [...low].join(',');
+      const key = cacheKey + '|' + geo.map((s) => s.id).join(',') + '|' + [...low].join(',');
       if (key === pinKey) return;
       pinKey = key;
-      m.setPins(geo, st.day, low, (id) => select(id));
+      m.setPins(geo.map(toPin), low, (id) => select(id));
       m.highlight(st.sel);
     };
 
@@ -237,7 +279,6 @@ const inMap = pins.filter((p) => p.lat != null).length;
       const fl = filtered();
       const geo = geoOf(fl);
       const vis = geo.filter((s) => m.inView(s.lat, s.lng));
-      const noGeo = fl.length - geo.length;
       sumAct.replaceChildren();
       if (!fl.length && st.savedOnly && !saved.size) {
         sum.textContent = '저장한 곳 없음';
@@ -245,52 +286,52 @@ const inMap = pins.filter((p) => p.lat != null).length;
         return;
       }
       if (!fl.length) {
-        sum.textContent = '조건에 맞는 키즈룸 없음';
-        sumAct.append(actBtn('필터 초기화', 'btn-primary', resetFilters), actBtn('조건 수정', '', openSheet));
+        sum.textContent = '조건에 맞는 곳 없음';
+        sumAct.append(actBtn('필터 초기화', 'btn-primary', resetFilters));
         return;
       }
-      if (!vis.length && geo.length) {
-        sum.textContent = `${dayName(st.day)} 30분 기준, 지도 안 0곳`;
-        sumAct.append(actBtn(areaKey === 'all' ? '전체 보기' : `${areaName} 전체 보기`, '', () => m.fit(geoOf(filtered()), pad())));
-        return;
-      }
-      sum.textContent = `${dayName(st.day)} 30분 기준, 지도 안 ${vis.length}곳` + (noGeo ? `, 위치 미확인 ${noGeo}곳` : '');
+      const where = geo.length ? ` · 지도 안 ${vis.length}곳` : '';
+      sum.textContent = condText() + where;
+      if (!vis.length && geo.length) sumAct.append(actBtn(areaKey === 'all' ? '전체 보기' : `${areaName} 전체 보기`, '', () => m.fit(geoOf(filtered()), pad())));
     };
 
     // ---------- 목록 ----------
     const lcount = $('[data-lcount]'), lempty = $('[data-lempty]');
-    const lsMin = $('[data-ls-min]'), lsAvg = $('[data-ls-avg]'), lsL1 = $('[data-ls-l1]'), lsL2 = $('[data-ls-l2]');
+    const lsMin = $('[data-ls-min]'), lsAvg = $('[data-ls-avg]');
+    const condLbl = $('[data-cond-label]');
+    const fillItem = (li: HTMLLIElement, s: ClientStore, low: boolean) => {
+      const e = E(s);
+      const t = li.querySelector<HTMLElement>('[data-t]')!;
+      const txt = totalText(s);
+      t.textContent = txt ?? '요금 미확인';
+      if (txt && txt !== '무료') { t.textContent = n(e.t!); const sm = document.createElement('small'); sm.textContent = '원' + (e.hi ? '~' : ''); t.append(sm); }
+      li.querySelector<HTMLElement>('[data-br]')!.textContent = e.br;
+      const fl = li.querySelector<HTMLElement>('[data-flags]')!;
+      const facts = [s.f.park && '무료 주차', s.f.open24 && '24시간', s.f.water && '워터룸'].filter(Boolean) as string[];
+      fl.replaceChildren(...[...e.flags, ...facts].map((x) => { const sp = document.createElement('span'); sp.textContent = x; return sp; }));
+      const badge = li.querySelector<HTMLElement>('.pr .low'); if (badge) badge.hidden = !low;
+      li.classList.toggle('is-low', low);
+    };
     const drawList = () => {
       const fl = filtered();
       const ok = new Set(fl.map((s) => s.id));
-      const val = (li: HTMLLIElement) => { const v = li.dataset[st.day]; return v ? Number(v) : Infinity; };
-      const ordered = [...items].sort((a, b) => (st.sort === 'name' ? a.dataset.name!.localeCompare(b.dataset.name!, 'ko') : st.sort === 'near' ? distOf(a) - distOf(b) || val(a) - val(b) : val(a) - val(b)));
+      const ordered = [...all].sort((a, b) => (st.sort === 'name' ? a.brand.localeCompare(b.brand, 'ko') : st.sort === 'near' ? distOf(a) - distOf(b) || val(a) - val(b) : val(a) - val(b)));
       const low = minIds(fl);
-      for (const li of ordered) {
+      for (const s of ordered) {
+        const li = liOf.get(s.id); if (!li) continue;
         listEl.append(li);
-        const show = ok.has(li.dataset.id!);
+        const show = ok.has(s.id);
         li.hidden = !show;
         if (!show) continue;
-        li.classList.toggle('sel', li.dataset.id === st.sel);
-        const badge = li.querySelector<HTMLElement>('.pr .low'); if (badge) badge.hidden = !low.has(li.dataset.id!);
-        const pl = li.querySelector('[data-pl]'), p1 = li.querySelector('[data-p1]'), p2 = li.querySelector('[data-p2]');
-        const v = val(li);
-        if (pl && p1 && p2 && v !== Infinity) {
-          const t1 = st.day === 'wd' ? li.dataset.wdt : li.dataset.wet;
-          const t2 = st.day === 'wd' ? li.dataset.wet : li.dataset.wdt;
-          const o = Number(st.day === 'wd' ? li.dataset.we : li.dataset.wd);
-          pl.textContent = `${dayName(st.day)} 30분`;
-          p1.textContent = won(v) + (t1 || '');
-          p2.textContent = `· ${st.day === 'wd' ? '주말' : '평일'} ${won(o)}${t2 || ''}`;
-        }
+        li.classList.toggle('sel', s.id === st.sel);
+        fillItem(li, s, low.has(s.id));
       }
       lcount.textContent = String(fl.length);
       lempty.hidden = fl.length > 0;
-      const vals = fl.map((s) => price(s)?.[0]).filter((x): x is number => x != null);
-      lsL1.textContent = `${dayName(st.day)} 30분 최저`;
-      lsL2.textContent = `${dayName(st.day)} 30분 평균`;
+      const vals = fl.map(val).filter((x) => x !== Infinity);
       lsMin.textContent = vals.length ? won(Math.min(...vals)) : '–';
       lsAvg.textContent = vals.length ? won(Math.round(vals.reduce((a, b) => a + b, 0) / vals.length / 100) * 100) : '–';
+      condLbl.textContent = condLabel(st.cond);
     };
 
     // ---------- 매장 카드 ----------
@@ -306,26 +347,26 @@ const inMap = pins.filter((p) => p.lat != null).length;
       c.append(el('span', 'c-grab'));
       const top = el('div', 'c-top');
       const a = el('a', 'c-name') as HTMLAnchorElement; a.href = s.url;
-      a.append(el('strong', '', s.brand), el('span', '', s.branch));
+      a.append(el('strong', '', s.brand), el('span', '', s.kind));
       a.addEventListener('click', save);
       const pg = el('span', 'c-pg num', total > 1 ? `${idx}/${total}` : '');
       const x = el('button', 'c-x') as HTMLButtonElement; x.type = 'button'; x.setAttribute('aria-label', '카드 닫기'); x.innerHTML = icons.close;
       x.addEventListener('click', () => select(null));
       const heart = el('button', 'c-heart') as HTMLButtonElement; heart.type = 'button'; heart.dataset.save = s.id; heart.innerHTML = icons.heart;
       top.append(a, pg, heart, x);
-      const grid = el('div', 'c-price num');
-      const cell = (day: Mode) => {
-        const r = day === 'wd' ? s.wd : s.we;
-        const d = el('div');
-        const lab = el('small', '', `${dayName(day)} 30분`);
-        if (day === st.day && isLow) { const lw = el('span', 'low', '최저'); lab.append(lw); }
-        d.append(lab, el('b', '', r ? won(r[0]) + (r[0] !== r[1] ? '~' : '') : '요금 미확인'));
-        return d;
-      };
-      grid.append(cell('wd'), el('i'), cell('we'));
+      const e = E(s);
+      const box = el('div', 'c-tot num');
       const rk = rankOf(s);
-      const dist = me && s.lat != null ? fmtDist(distanceM(me, { lat: s.lat, lng: s.lng! })) + ' · ' : '';
-      const rank = el('div', 'c-rank', dist + (rk ? `${areaName === '전체' ? '' : areaName + ' '}${dayName(st.day)} ${rk.rank}위 / ${rk.of}곳` : ''));
+      const head = el('div', 'c-th');
+      head.append(el('span', '', condText()), el('span', '', rk ? `${rk.of}곳 중 ${rk.rank}위` : ''));
+      const txt = totalText(s);
+      const big = el('b', isLow ? 'is-low' : '', txt ? (txt === '무료' ? '무료' : n(e.t!) + '원' + (e.hi ? '~' : '')) : '요금 미확인');
+      if (isLow) big.append(el('span', 'low', '최저'));
+      box.append(head, big, el('div', 'c-br', e.br));
+      const dist = me && s.lat != null ? fmtDist(distanceM(me, { lat: s.lat, lng: s.lng! })) : '';
+      const metaArr = [dist, ...s.meta].filter(Boolean) as string[];
+      const flags = el('div', 'c-flags');
+      e.flags.forEach((f) => flags.append(el('span', '', f)));
       const acts = el('div', 'c-act');
       if (s.phone) { const ph = el('a', 'btn') as HTMLAnchorElement; ph.href = `tel:${s.phone}`; ph.innerHTML = icons.phone; ph.append('전화'); acts.append(ph); }
       const route = el('button', 'btn') as HTMLButtonElement; route.type = 'button';
@@ -334,20 +375,16 @@ const inMap = pins.filter((p) => p.lat != null).length;
       const det = el('a', 'btn btn-primary') as HTMLAnchorElement; det.href = s.url; det.append('상세 보기');
       det.addEventListener('click', save);
       acts.append(route, det);
-      c.append(top, meta(s.meta), grid, rank, acts);
+      c.append(top, meta(metaArr.slice(0, 3)), box, flags, acts);
       return c;
     };
     let cardKey = '';
-    const cardList = () => {
-      const vis = geoOf(filtered()).filter((s) => m.inView(s.lat, s.lng) || s.id === st.sel);
-      const v = (s: ClientStore) => price(s)?.[0] ?? Infinity;
-      return vis.sort((a, b) => v(a) - v(b));
-    };
+    const cardList = () => geoOf(filtered()).filter((s) => m.inView(s.lat, s.lng) || s.id === st.sel).sort((a, b) => val(a) - val(b));
     let ignoreScroll = false;
     const drawCards = (force = false) => {
-      if (!st.sel) { cardsEl.hidden = true; root.classList.remove('has-sel'); cardKey = ''; return; }
+      if (!st.sel) { root.classList.remove('has-sel'); cardKey = ''; return; }
       const vis = cardList();
-      const key = st.day + vis.map((s) => s.id).join();
+      const key = cacheKey + vis.map((s) => s.id).join();
       if (force || key !== cardKey) {
         cardKey = key;
         const low = minIds(vis);
@@ -358,13 +395,12 @@ const inMap = pins.filter((p) => p.lat != null).length;
       const c = cardsEl.querySelector<HTMLElement>(`[data-id="${CSS.escape(st.sel)}"]`);
       if (c) { ignoreScroll = true; cardsEl.scrollLeft = c.offsetLeft - (cardsEl.clientWidth - c.offsetWidth) / 2; setTimeout(() => (ignoreScroll = false), 200); }
     };
-    // 카드를 옆으로 넘기면 해당 마커 선택
     let scrollT = 0;
     cardsEl.addEventListener('scroll', () => {
       if (ignoreScroll) return;
       clearTimeout(scrollT);
       scrollT = window.setTimeout(() => {
-        if (!st.sel || cardsEl.hidden) return;
+        if (!st.sel || !root.classList.contains('has-sel')) return;
         const mid = cardsEl.scrollLeft + cardsEl.clientWidth / 2;
         let best: HTMLElement | null = null, d = Infinity;
         cardsEl.querySelectorAll<HTMLElement>('.card').forEach((c) => { const cd = Math.abs(c.offsetLeft + c.offsetWidth / 2 - mid); if (cd < d) { d = cd; best = c; } });
@@ -387,7 +423,7 @@ const inMap = pins.filter((p) => p.lat != null).length;
       items.forEach((li) => li.classList.toggle('sel', li.dataset.id === id));
       const s = id ? byId.get(id) : null;
       if (pan && s && s.lat != null) setTimeout(() => m.panTo(s.lat!, s.lng!, pad()), 30);
-      if (id && desk.matches) items.find((li) => li.dataset.id === id)?.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+      if (id && desk.matches) liOf.get(id)?.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
       save();
     }
 
@@ -400,85 +436,138 @@ const inMap = pins.filter((p) => p.lat != null).length;
       drawSummary();
       drawList();
       drawCards();
-      root.querySelectorAll<HTMLButtonElement>('.dayseg [data-day]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.day === st.day)));
-      root.querySelectorAll<HTMLButtonElement>('[data-f]').forEach((b) => b.setAttribute('aria-pressed', String(st.f.has(b.dataset.f as F))));
+      root.querySelectorAll<HTMLButtonElement>('.dayseg [data-day]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.day === st.cond.day)));
       paintSavedBtn();
-      const n = activeCount(); fcount.hidden = !n; fcount.textContent = String(n);
-      fchip.classList.toggle('on', n > 0);
+      const k = activeCount(); fcount.hidden = !k; fcount.textContent = String(k);
+      fchip.classList.toggle('on', k > 0);
       sortSel.value = st.sort;
       save();
     };
 
-    // ---------- 모드 (휴대폰: 지도 + 시트 / 목록 펼침) ----------
+    // ---------- 시트 (휴대폰): 손가락을 따라 움직이고, 놓으면 가까운 위치로 ----------
+    const PEEK = 288;
+    const setTop = () => root.style.setProperty('--top', otop.offsetHeight + 'px');
+    new ResizeObserver(setTop).observe(otop); setTop();
+    const closedY = () => panel.offsetHeight - PEEK;
     function setMode(mode: 'map' | 'list') {
       st.mode = mode; root.dataset.mode = mode;
+      panel.style.transform = '';
       if (mode === 'list') (window as any).krmWatchAds?.();
-      else { panel.scrollTop = 0; setTimeout(() => m.resize(), 50); }
+      else { panel.scrollTop = 0; setTimeout(() => m.resize(), 320); }
       save();
     }
     $('[data-to-map]').addEventListener('click', (e) => { e.stopPropagation(); setMode('map'); });
-    // 접힌 시트: 누르거나 위로 끌면 펼침 (링크·버튼·정렬은 그대로 동작)
     panel.addEventListener('click', (e) => {
-      if (desk.matches || st.mode !== 'map') return;
+      if (desk.matches || st.mode !== 'map' || moved) return;
       if ((e.target as HTMLElement).closest('a, button, select, label, summary')) return;
       setMode('list');
     });
-    let y0: number | null = null;
-    panel.addEventListener('touchstart', (e) => { y0 = e.touches[0].clientY; }, { passive: true });
+    let y0: number | null = null, t0 = 0, dragging = false, moved = false, lastY = 0;
+    panel.addEventListener('touchstart', (e) => {
+      if (desk.matches) return;
+      y0 = e.touches[0].clientY; lastY = y0; t0 = performance.now(); dragging = false; moved = false;
+    }, { passive: true });
     panel.addEventListener('touchmove', (e) => {
       if (y0 == null || desk.matches) return;
-      const dy = e.touches[0].clientY - y0;
-      if (st.mode === 'map' && dy < -24) { y0 = null; setMode('list'); }
-      else if (st.mode === 'list' && panel.scrollTop <= 0 && dy > 70) { y0 = null; setMode('map'); }
+      const y = e.touches[0].clientY, dy = y - y0; lastY = y;
+      if (!dragging) {
+        if (Math.abs(dy) < 6) return;
+        // 목록 모드에서는 맨 위에서 아래로 끌 때만 시트를 움직임 (그 외는 목록 스크롤)
+        if (st.mode === 'list' && !(panel.scrollTop <= 0 && dy > 0)) { y0 = null; return; }
+        dragging = true; moved = true; root.classList.add('dragging');
+      }
+      const base = st.mode === 'map' ? closedY() : 0;
+      const ty = Math.min(closedY(), Math.max(0, base + dy));
+      panel.style.transform = `translateY(${ty}px)`;
     }, { passive: true });
-    panel.addEventListener('touchend', () => { y0 = null; }, { passive: true });
+    const endDrag = () => {
+      if (y0 == null) return;
+      const dy = lastY - y0, v = dy / Math.max(1, performance.now() - t0);
+      y0 = null;
+      if (!dragging) return;
+      dragging = false; root.classList.remove('dragging');
+      const base = st.mode === 'map' ? closedY() : 0;
+      const ty = base + dy;
+      const toList = v < -0.4 || (v <= 0.4 && ty < closedY() / 2);
+      setMode(toList ? 'list' : 'map');
+      setTimeout(() => (moved = false), 50);
+    };
+    panel.addEventListener('touchend', endDrag, { passive: true });
+    panel.addEventListener('touchcancel', endDrag, { passive: true });
 
-    // ---------- 필터 ----------
-    function resetFilters() { st.f.clear(); st.cap = 0; pinKey = ''; refresh(); }
-    root.querySelectorAll<HTMLButtonElement>('.dayseg [data-day]').forEach((b) => b.addEventListener('click', () => { if (st.day === b.dataset.day) return; st.day = b.dataset.day as Mode; pinKey = ''; refresh(); drawCards(true); }));
-    root.querySelectorAll<HTMLButtonElement>('[data-f]').forEach((b) => b.addEventListener('click', () => { const k = b.dataset.f as F; st.f.has(k) ? st.f.delete(k) : st.f.add(k); refresh(); }));
+    // ---------- 놀거리 드롭다운 ----------
+    const dd = $<HTMLButtonElement>('[data-dd]'), ddm = $('[data-ddm]');
+    const closeDd = () => { ddm.hidden = true; dd.setAttribute('aria-expanded', 'false'); };
+    dd.addEventListener('click', (e) => { e.stopPropagation(); const open = ddm.hidden; ddm.hidden = !open; dd.setAttribute('aria-expanded', String(open)); });
+    document.addEventListener('click', (e) => { if (!ddm.hidden && !(e.target as HTMLElement).closest('.dd')) closeDd(); });
+    ddm.querySelectorAll('button:not([disabled])').forEach((b) => b.addEventListener('click', closeDd));
+
+    // ---------- 요일 ----------
+    root.querySelectorAll<HTMLButtonElement>('.dayseg [data-day]').forEach((b) => b.addEventListener('click', () => {
+      if (st.cond.day === b.dataset.day) return;
+      st.cond = { ...st.cond, day: b.dataset.day as DayKey }; pinKey = ''; refresh(); drawCards(true);
+    }));
+
+    // ---------- 종류 · 시설 시트 ----------
+    function resetFilters() { st.f.clear(); st.kinds.clear(); pinKey = ''; refresh(); }
     root.querySelectorAll<HTMLButtonElement>('[data-reset]').forEach((b) => b.addEventListener('click', resetFilters));
     $('[data-saved-only]').addEventListener('click', () => { st.savedOnly = !st.savedOnly; pinKey = ''; refresh(); });
     document.addEventListener('krm:saved', () => { saved = savedIds(); paintSavedBtn(); if (st.savedOnly) { pinKey = ''; refresh(); } });
     sortSel.addEventListener('change', () => {
       if (sortSel.value === 'near' && !me) {
-        locate(true, () => { st.sort = 'near'; refresh(); }, () => { st.sort = 'price'; sortSel.value = 'price'; sum.textContent = '위치 권한 없음, 가격순 유지'; });
+        locate(true, () => { st.sort = 'near'; refresh(); }, () => { st.sort = 'price'; sortSel.value = 'price'; sum.textContent = '위치 권한 없음 · 총액순 유지'; });
         return;
       }
       st.sort = sortSel.value; refresh();
     });
 
-    // 필터 패널: 고르는 동안은 임시 상태, 'N곳 보기'를 눌러야 적용
-    const fs = $('[data-fs]');
-    const draft = { day: st.day, f: new Set<F>(), cap: 0 };
-    const applyBtn = $<HTMLButtonElement>('[data-fs-apply]');
-    const drawSheet = () => {
-      fs.querySelectorAll<HTMLButtonElement>('[data-fs-day]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.fsDay === draft.day)));
-      fs.querySelectorAll<HTMLButtonElement>('[data-cap]').forEach((b) => b.setAttribute('aria-checked', String(Number(b.dataset.cap) === draft.cap)));
-      fs.querySelectorAll<HTMLButtonElement>('[data-fsf]').forEach((b) => b.setAttribute('aria-pressed', String(draft.f.has(b.dataset.fsf as F))));
-      const n = all.filter((s) => passes(s, draft.f, draft.cap, draft.day)).length;
-      applyBtn.textContent = n ? `${n}곳 보기` : '결과 없음';
-      applyBtn.disabled = !n;
-    };
     let lastFocus: HTMLElement | null = null;
-    function openSheet() {
-      draft.day = st.day; draft.f = new Set(st.f); draft.cap = st.cap;
-      lastFocus = document.activeElement as HTMLElement;
-      fs.hidden = false; drawSheet();
-      setTimeout(() => fs.querySelector<HTMLElement>('.fs-head [data-fs-close]')?.focus(), 30);
-    }
-    const closeSheet = () => { fs.hidden = true; lastFocus?.focus(); };
-    $('[data-open-filter]').addEventListener('click', openSheet);
-    fs.querySelectorAll('[data-fs-close]').forEach((b) => b.addEventListener('click', closeSheet));
-    fs.addEventListener('keydown', (e) => { if ((e as KeyboardEvent).key === 'Escape') closeSheet(); });
-    fs.querySelectorAll<HTMLButtonElement>('[data-fs-day]').forEach((b) => b.addEventListener('click', () => { draft.day = b.dataset.fsDay as Mode; drawSheet(); }));
-    fs.querySelectorAll<HTMLButtonElement>('[data-cap]').forEach((b) => b.addEventListener('click', () => { draft.cap = Number(b.dataset.cap); drawSheet(); }));
-    fs.querySelectorAll<HTMLButtonElement>('[data-fsf]').forEach((b) => b.addEventListener('click', () => { const k = b.dataset.fsf as F; draft.f.has(k) ? draft.f.delete(k) : draft.f.add(k); drawSheet(); }));
-    $('[data-fs-reset]').addEventListener('click', () => { draft.f.clear(); draft.cap = 0; drawSheet(); });
-    applyBtn.addEventListener('click', () => { st.day = draft.day; st.f = new Set(draft.f); st.cap = draft.cap; pinKey = ''; closeSheet(); refresh(); drawCards(true); });
+    const openDlg = (d: HTMLElement) => { lastFocus = document.activeElement as HTMLElement; d.hidden = false; setTimeout(() => d.querySelector<HTMLElement>('.fs-head .ib')?.focus(), 30); };
+    const closeDlg = (d: HTMLElement) => { d.hidden = true; lastFocus?.focus(); };
+
+    const fs = $('[data-fs]');
+    const draft = { f: new Set<F>(), kinds: new Set<string>() };
+    const applyBtn = $<HTMLButtonElement>('[data-fs-apply]');
+    const drawFs = () => {
+      fs.querySelectorAll<HTMLButtonElement>('[data-fsk]').forEach((b) => b.setAttribute('aria-pressed', String(draft.kinds.has(b.dataset.fsk!))));
+      fs.querySelectorAll<HTMLButtonElement>('[data-fsf]').forEach((b) => b.setAttribute('aria-pressed', String(draft.f.has(b.dataset.fsf as F))));
+      const k = all.filter((s) => passes(s, draft.f, draft.kinds)).length;
+      applyBtn.textContent = k ? `${k}곳 보기` : '결과 없음';
+      applyBtn.disabled = !k;
+    };
+    $('[data-open-filter]').addEventListener('click', () => { draft.f = new Set(st.f); draft.kinds = new Set(st.kinds); openDlg(fs); drawFs(); });
+    fs.querySelectorAll('[data-fs-close]').forEach((b) => b.addEventListener('click', () => closeDlg(fs)));
+    fs.addEventListener('keydown', (e) => { if ((e as KeyboardEvent).key === 'Escape') closeDlg(fs); });
+    fs.querySelectorAll<HTMLButtonElement>('[data-fsk]').forEach((b) => b.addEventListener('click', () => { const k = b.dataset.fsk!; draft.kinds.has(k) ? draft.kinds.delete(k) : draft.kinds.add(k); drawFs(); }));
+    fs.querySelectorAll<HTMLButtonElement>('[data-fsf]').forEach((b) => b.addEventListener('click', () => { const k = b.dataset.fsf as F; draft.f.has(k) ? draft.f.delete(k) : draft.f.add(k); drawFs(); }));
+    $('[data-fs-reset]').addEventListener('click', () => { draft.f.clear(); draft.kinds.clear(); drawFs(); });
+    applyBtn.addEventListener('click', () => { st.f = new Set(draft.f); st.kinds = new Set(draft.kinds); pinKey = ''; closeDlg(fs); refresh(); drawCards(true); });
+
+    // ---------- 비교 조건 시트 ----------
+    const cs = $('[data-cs]');
+    let cd: Cond = { ...st.cond };
+    const drawCs = () => {
+      cs.querySelector('[data-v="k"]')!.textContent = String(cd.k);
+      cs.querySelector('[data-v="g"]')!.textContent = String(cd.g);
+      cs.querySelectorAll<HTMLButtonElement>('[data-step]').forEach((b) => {
+        const k = b.dataset.step as 'k' | 'g', d = Number(b.dataset.d);
+        b.disabled = d < 0 ? cd[k] <= 1 : cd[k] >= (k === 'k' ? 8 : 6);
+      });
+      cs.querySelectorAll<HTMLButtonElement>('[data-ch]').forEach((b) => b.setAttribute('aria-pressed', String(Number(b.dataset.ch) === cd.h)));
+      cs.querySelectorAll<HTMLButtonElement>('[data-cd]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.cd === cd.day)));
+      const cnt = all.filter((s) => comparable(s.fee as any, estimate(s.fee as any, cd))).length;
+      $('[data-cs-apply]').textContent = `${cnt}곳 비교`;
+    };
+    $('[data-open-cond]').addEventListener('click', () => { cd = { ...st.cond }; openDlg(cs); drawCs(); });
+    cs.querySelectorAll('[data-cs-close]').forEach((b) => b.addEventListener('click', () => closeDlg(cs)));
+    cs.addEventListener('keydown', (e) => { if ((e as KeyboardEvent).key === 'Escape') closeDlg(cs); });
+    cs.querySelectorAll<HTMLButtonElement>('[data-step]').forEach((b) => b.addEventListener('click', () => { const k = b.dataset.step as 'k' | 'g'; cd = { ...cd, [k]: cd[k] + Number(b.dataset.d) }; drawCs(); }));
+    cs.querySelectorAll<HTMLButtonElement>('[data-ch]').forEach((b) => b.addEventListener('click', () => { cd = { ...cd, h: Number(b.dataset.ch) }; drawCs(); }));
+    cs.querySelectorAll<HTMLButtonElement>('[data-cd]').forEach((b) => b.addEventListener('click', () => { cd = { ...cd, day: b.dataset.cd as DayKey }; drawCs(); }));
+    $('[data-cs-reset]').addEventListener('click', () => { cd = { ...DEFAULT_COND }; drawCs(); });
+    $('[data-cs-apply]').addEventListener('click', () => { st.cond = { ...cd }; pinKey = ''; closeDlg(cs); refresh(); drawCards(true); });
 
     // ---------- 기타 ----------
-    // 현재 위치: 거리 표시와 가까운순 정렬에 사용 (이 기기 안에서만 계산, 저장하지 않음)
     function locate(ask: boolean, ok?: () => void, fail?: () => void) {
       if (!navigator.geolocation) { fail?.(); return; }
       navigator.geolocation.getCurrentPosition(
@@ -498,7 +587,6 @@ const inMap = pins.filter((p) => p.lat != null).length;
       li.addEventListener('mouseleave', () => { if (desk.matches) m.hover(null); });
       li.querySelector('a')!.addEventListener('click', save);
     });
-    // 검색에서 같은 동네 매장을 고르면 페이지 이동 없이 선택
     document.addEventListener('krm:select', (e) => {
       const d = (e as CustomEvent).detail as { id: string; area: string };
       if (byId.has(d.id) && (areaKey === 'all' || areaKey === d.area)) { e.preventDefault(); setMode('map'); select(d.id); }
@@ -506,6 +594,29 @@ const inMap = pins.filter((p) => p.lat != null).length;
     m.onMove(() => refresh());
     window.addEventListener('pagehide', save);
     desk.addEventListener('change', () => { m.resize(); refresh(); });
+
+    // 좌표가 없는 매장: 네이버 지도(Geocoding 사용 설정)가 있으면 주소로 위치를 찾아 이 기기에 저장
+    if (m.geocode) {
+      const GKEY = 'krm-geo-v1';
+      let geo: Record<string, [number, number]> = {};
+      try { geo = JSON.parse(localStorage.getItem(GKEY) || '{}'); } catch {}
+      const apply = (s: ClientStore, ll: [number, number]) => {
+        s.lat = ll[0]; s.lng = ll[1];
+        const li = liOf.get(s.id); if (li) { li.dataset.lat = String(ll[0]); li.dataset.lng = String(ll[1]); li.dataset.geo = '1'; li.querySelector<HTMLElement>('[data-route]')?.setAttribute('data-lat', String(ll[0])); li.querySelector<HTMLElement>('[data-route]')?.setAttribute('data-lng', String(ll[1])); }
+      };
+      const need = all.filter((s) => s.lat == null && s.address);
+      need.forEach((s) => { if (geo[s.id]) apply(s, geo[s.id]); });
+      const rest = need.filter((s) => s.lat == null);
+      (async () => {
+        for (const s of rest) {
+          const r = await m.geocode!(s.address).catch(() => null);
+          if (r) { geo[s.id] = [r.lat, r.lng]; apply(s, geo[s.id]); }
+        }
+        try { localStorage.setItem(GKEY, JSON.stringify(geo)); } catch {}
+        if (rest.length) { pinKey = ''; refresh(); }
+      })();
+      if (need.length !== rest.length) pinKey = '';
+    }
 
     // ---------- 시작 ----------
     root.dataset.mode = st.mode;
@@ -516,6 +627,7 @@ const inMap = pins.filter((p) => p.lat != null).length;
     if (st.sel) select(st.sel, !!qs || !st.view);
     if (st.mode === 'list' && !desk.matches) { setMode('list'); requestAnimationFrame(() => (panel.scrollTop = st.scroll || 0)); }
     else if (desk.matches) requestAnimationFrame(() => (panel.scrollTop = st.scroll || 0));
+    requestAnimationFrame(() => root.classList.add('ready'));
     (window as any).krmWatchAds?.();
   }
 
@@ -536,12 +648,29 @@ const inMap = pins.filter((p) => p.lat != null).length;
   .savedb[aria-pressed="true"] { color: var(--low); }
   .savedb[aria-pressed="true"] :global(path) { fill: currentColor; }
   .scnt { position: absolute; top: 6px; right: 4px; min-width: 16px; height: 16px; padding: 0 4px; border-radius: 8px; background: var(--ink); color: #fff; font-size: 10px; font-weight: 700; line-height: 16px; text-align: center; }
-  .dayseg { box-shadow: 0 1px 4px rgba(0, 0, 0, 0.1); background: var(--bg); border: 1px solid var(--line); border-radius: 16px; padding: 2px; }
+  .dayseg { flex: none; box-shadow: 0 1px 4px rgba(0, 0, 0, 0.1); background: var(--bg); border: 1px solid var(--line); border-radius: 16px; padding: 2px; }
   .dayseg button { height: 26px; padding: 0 12px; font-size: 14px; border-radius: 13px; color: var(--sub); }
   .dayseg button[aria-pressed="true"] { background: var(--ink); color: #fff; box-shadow: none; }
   .sq :global(svg) { flex: none; color: var(--ink); }
   .sq span { overflow: hidden; text-overflow: ellipsis; }
-  .chips { display: flex; gap: 6px; overflow-x: auto; padding: 8px 0 10px; scrollbar-width: none; }
+  .chips { display: flex; align-items: center; gap: 6px; overflow-x: auto; padding: 8px 0 0; scrollbar-width: none; }
+  .chips.c2 { padding: 8px 0 10px; }
+  .chips :global(svg) { flex: none; }
+  .dd { position: relative; flex: none; }
+  .ddb { gap: 2px; padding: 0 8px 0 12px; background: var(--bg); border: 1.5px solid var(--ink); color: var(--ink); font-weight: 700; }
+  .ddm { position: fixed; z-index: 3000; margin-top: 6px; width: 240px; background: var(--bg); border: 1px solid var(--line); border-radius: 12px; box-shadow: 0 6px 20px rgba(0, 0, 0, 0.18); overflow: hidden; }
+  .ddm[hidden] { display: none; }
+  .ddm button { width: 100%; display: grid; grid-template-columns: 1fr auto; align-items: center; text-align: left; gap: 2px 8px; padding: 12px 14px; border: 0; background: none; font: inherit; cursor: pointer; color: var(--ink); }
+  .ddm button + button { border-top: 1px solid var(--line-2); }
+  .ddm button[aria-checked="true"] { background: var(--surface); }
+  .ddm b { font-size: 15px; }
+  .ddm small { grid-column: 1; font-size: 12px; color: var(--sub); }
+  .ddm :global(svg) { grid-row: 1 / span 2; grid-column: 2; }
+  .ddm button:disabled { cursor: default; }
+  .ddm button:disabled b { color: var(--faint); }
+  .vdiv { flex: none; width: 1px; height: 20px; background: var(--line-3); }
+  .cchip { gap: 2px; padding: 0 8px 0 12px; font-weight: 600; }
+  .fchip { gap: 3px; padding: 0 8px 0 12px; }
   .chips::-webkit-scrollbar { display: none; }
   .chips .chip { box-shadow: 0 1px 4px rgba(0, 0, 0, 0.1); }
   .fchip.on { --chip-bg: var(--ink); }
@@ -549,11 +678,12 @@ const inMap = pins.filter((p) => p.lat != null).length;
   /* 지도 위 버튼 */
   .mctl { position: absolute; right: 12px; bottom: 300px; z-index: 1002; display: flex; flex-direction: column; gap: 8px; }
   .fbtn { width: 40px; height: 40px; border-radius: 20px; border: 0; background: var(--bg); display: grid; place-items: center; box-shadow: 0 1px 4px rgba(0, 0, 0, 0.18); cursor: pointer; color: var(--ink-2); }
-  .has-sel .mctl { bottom: 312px; }
+  .has-sel .mctl { bottom: 340px; }
 
   /* 매장 카드 (마커 선택 시, 옆으로 넘김) */
   .cards { position: absolute; left: 0; right: 0; bottom: 0; z-index: 1004; display: flex; overflow-x: auto; scroll-snap-type: x mandatory; scrollbar-width: none; }
-  .cards[hidden] { display: none; }
+  .cards { transform: translateY(110%); transition: transform .3s cubic-bezier(.2, .8, .2, 1); }
+  .has-sel .cards { transform: none; }
   .cards::-webkit-scrollbar { display: none; }
   .cards :global(.card) { flex: none; width: 100%; scroll-snap-align: center; background: var(--bg); border-radius: var(--radius-sheet) var(--radius-sheet) 0 0; box-shadow: var(--shadow-sheet); padding: 0 20px max(20px, env(safe-area-inset-bottom)); display: flex; flex-direction: column; }
   .cards :global(.c-grab) { width: 36px; height: 4px; border-radius: 2px; background: var(--line-3); margin: 8px auto 6px; }
@@ -567,28 +697,34 @@ const inMap = pins.filter((p) => p.lat != null).length;
   .cards :global(.c-heart[aria-pressed="true"] path) { fill: currentColor; }
   .cards :global(.c-x) { width: 36px; height: 36px; border: 0; background: none; display: grid; place-items: center; color: var(--faint); cursor: pointer; margin-right: -8px; }
   .cards :global(.meta) { font-size: 14px; margin-top: 2px; }
-  .cards :global(.c-price) { display: flex; margin-top: 14px; background: var(--surface); border-radius: 10px; }
-  .cards :global(.c-price > div) { flex: 1; padding: 12px 14px; }
-  .cards :global(.c-price > i) { width: 1px; background: var(--line); margin: 12px 0; }
-  .cards :global(.c-price small) { display: flex; align-items: center; gap: 6px; font-size: 13px; color: var(--sub); line-height: 18px; }
-  .cards :global(.c-price b) { display: block; font-size: 18px; font-weight: 700; line-height: 26px; margin-top: 2px; }
-  .cards :global(.c-rank) { font-size: 13px; color: var(--sub); margin-top: 8px; min-height: 19px; }
-  .cards :global(.c-act) { display: flex; gap: 8px; margin-top: 14px; }
+  .cards :global(.c-tot) { margin-top: 12px; padding: 12px 14px; background: var(--surface); border-radius: 10px; }
+  .cards :global(.c-th) { display: flex; justify-content: space-between; gap: 8px; font-size: 13px; color: var(--sub); }
+  .cards :global(.c-tot b) { display: flex; align-items: center; gap: 6px; font-size: 22px; font-weight: 800; line-height: 30px; margin-top: 2px; }
+  .cards :global(.c-tot b.is-low) { color: var(--low-ink); }
+  .cards :global(.c-br) { font-size: 13px; color: var(--ink-3); }
+  .cards :global(.c-flags) { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 8px; }
+  .cards :global(.c-flags:empty) { display: none; }
+  .cards :global(.c-flags span) { font-size: 12px; line-height: 18px; color: var(--sub); border: 1px solid var(--line); padding: 0 6px; border-radius: 4px; }
+  .cards :global(.c-act) { display: flex; gap: 8px; margin-top: 12px; }
   .cards :global(.c-act .btn) { flex: 1; font-size: 14px; padding: 0 8px; }
 
-  /* 목록 패널: 휴대폰에서는 아래 시트 (접힘 = 지도 모드, 펼침 = 목록 모드) */
-  .panel { position: absolute; left: 0; right: 0; bottom: 0; height: 288px; z-index: 1001; background: var(--bg); border-radius: var(--radius-sheet) var(--radius-sheet) 0 0; box-shadow: var(--shadow-sheet); overflow: hidden; overscroll-behavior: contain; cursor: pointer; }
-  .has-sel .panel { display: none; }
-  .mapp[data-mode="list"].has-sel .panel { display: block; }
+  /* 목록 패널: 휴대폰에서는 아래 시트. 항상 위 막대 바로 아래부터 바닥까지 크기를 두고,
+     접힘(지도 모드)은 아래로 밀어 288px 만 보이게, 펼침(목록 모드)은 제자리. transform 으로 부드럽게 이동 */
+  .panel { position: absolute; left: 0; right: 0; top: var(--top, 150px); bottom: 0; z-index: 1001; background: var(--bg); border-radius: var(--radius-sheet) var(--radius-sheet) 0 0; box-shadow: var(--shadow-sheet); overflow: hidden; overscroll-behavior: contain; cursor: pointer; transform: translateY(calc(100% - 288px)); will-change: transform; }
+  .mapp.ready .panel { transition: transform .32s cubic-bezier(.2, .8, .2, 1), border-radius .2s, box-shadow .2s; }
+  .mapp.dragging .panel { transition: none; }
+  .has-sel .panel { transform: translateY(100%); }
   .grab { padding: 8px 0 4px; }
   .grab span { display: block; width: 36px; height: 4px; border-radius: 2px; background: var(--line-3); margin: 0 auto; }
-  .mapp[data-mode="list"] .panel { top: 0; height: auto; border-radius: 0; box-shadow: none; overflow-y: auto; cursor: auto; padding-top: calc(max(12px, env(safe-area-inset-top)) + 98px); padding-bottom: 96px; }
-  .mapp[data-mode="list"] .grab { display: none; }
-  .mapp[data-mode="list"] .otop { background: var(--bg); }
+  .mapp[data-mode="list"] .panel, .mapp[data-mode="list"].has-sel .panel { transform: none; border-radius: 0; box-shadow: none; overflow-y: auto; cursor: auto; padding-bottom: 96px; }
+  .mapp[data-mode="list"] .grab { visibility: hidden; height: 4px; padding: 0; }
+  .otop { transition: background-color .2s; }
+  .mapp[data-mode="list"] .otop { background: var(--bg); box-shadow: 0 1px 0 var(--line-2); }
   .mapp[data-mode="list"] .topbar { box-shadow: none; }
   .mapp[data-mode="list"] .dayseg { box-shadow: none; }
   .mapp[data-mode="list"] .chips .chip { box-shadow: none; }
-  .mapp[data-mode="list"] :is(.cards, .mctl) { display: none; }
+  .mapp[data-mode="list"] :is(.cards, .mctl) { opacity: 0; pointer-events: none; }
+  .mctl { transition: opacity .2s, bottom .25s; }
   .lhead { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 8px 12px 0 20px; }
   .lt { min-width: 0; display: flex; align-items: baseline; gap: 6px; }
   .lt :global(h1) { font-size: 18px; font-weight: 700; margin: 0; line-height: 26px; letter-spacing: -0.02em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
@@ -617,7 +753,8 @@ const inMap = pins.filter((p) => p.lat != null).length;
   .pfoot nav a { min-height: 36px; display: inline-flex; align-items: center; color: var(--sub); text-decoration: none; }
   .pth { margin-top: 12px; }
   .tomap { display: none; position: fixed; left: 50%; bottom: max(24px, env(safe-area-inset-bottom)); transform: translateX(-50%); z-index: 1005; height: 40px; padding: 0 16px; border-radius: 20px; border: 0; background: var(--ink); color: #fff; font-size: 14px; font-weight: 600; align-items: center; gap: 6px; box-shadow: 0 2px 8px rgba(0, 0, 0, 0.2); cursor: pointer; }
-  .mapp[data-mode="list"] .tomap { display: flex; }
+  .mapp[data-mode="list"] .tomap { display: flex; animation: up .25s ease-out; }
+  @keyframes up { from { transform: translate(-50%, 16px); opacity: 0; } }
 
   /* 필터 패널 */
   .fs { position: fixed; inset: 0; z-index: 4000; }
@@ -636,6 +773,15 @@ const inMap = pins.filter((p) => p.lat != null).length;
   .opts { display: flex; flex-wrap: wrap; gap: 8px; }
   .opt { height: 36px; padding: 0 14px; }
   .opt[aria-pressed="true"], .opt[aria-checked="true"] { background: var(--ink); border-color: var(--ink); color: #fff; font-weight: 600; }
+  .stp { display: flex; align-items: center; justify-content: space-between; }
+  .stp h3 { margin: 0; }
+  .stepper { display: flex; align-items: center; gap: 4px; }
+  .stepper button { width: 40px; height: 40px; border-radius: 20px; border: 1px solid var(--line); background: var(--bg); font-size: 20px; line-height: 1; color: var(--ink); cursor: pointer; }
+  .stepper button:disabled { color: var(--line-3); cursor: default; }
+  .stepper b { width: 40px; text-align: center; font-size: 18px; }
+  .segs { display: flex; gap: 6px; }
+  .segs button { flex: 1; height: 42px; border-radius: 8px; border: 1px solid var(--line); background: var(--bg); font: inherit; font-size: 15px; color: var(--ink-2); cursor: pointer; }
+  .segs button[aria-pressed="true"] { background: var(--ink); border-color: var(--ink); color: #fff; font-weight: 700; }
   .fs-note { margin: 8px 20px 0; font-size: 12px; color: var(--faint); }
   .fs-foot { display: flex; gap: 8px; padding: 12px 20px 16px; }
   .fs-foot .btn { min-height: 52px; }
@@ -648,12 +794,11 @@ const inMap = pins.filter((p) => p.lat != null).length;
     .otop { right: auto; width: 400px; padding: 16px 16px 0; background: var(--bg); }
     .topbar { box-shadow: none; }
     .chips .chip, .dayseg { box-shadow: none; }
-    .panel, .has-sel .panel, .mapp[data-mode="list"] .panel { top: 0; bottom: 0; right: auto; width: 400px; height: auto; border-radius: 0; box-shadow: none; overflow-y: auto; cursor: auto; border-right: 1px solid var(--line); padding-top: 128px; padding-bottom: 24px; display: block; }
+    .panel, .has-sel .panel, .mapp[data-mode="list"] .panel { top: var(--top, 150px); bottom: 0; right: auto; width: 400px; height: auto; transform: none; border-radius: 0; box-shadow: none; overflow-y: auto; cursor: auto; border-right: 1px solid var(--line); padding-bottom: 24px; display: block; }
+    .mapp[data-mode="list"] :is(.cards, .mctl) { opacity: 1; pointer-events: auto; }
     .grab, .tomap, .mapp[data-mode="list"] .tomap { display: none; }
     .lstats, .mapp[data-mode="list"] .lstats { display: flex; }
     .mapp[data-mode="map"] .lempty:not([hidden]) { display: block; }
-    .mapp[data-mode="list"] :is(.mctl) { display: flex; }
-    .mapp[data-mode="list"] .cards:not([hidden]) { display: flex; }
     .mctl, .has-sel .mctl { bottom: 96px; right: 16px; }
     .cards { left: 416px; right: auto; bottom: 16px; width: 380px; }
     .cards :global(.card) { border-radius: var(--radius-l); box-shadow: 0 4px 20px rgba(0, 0, 0, 0.16); padding-bottom: 20px; }

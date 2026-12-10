@@ -2,7 +2,8 @@
 import { link } from '../../lib/paths';
 import Base from '../../layouts/Base.astro';
 import AdSlot from '../../components/AdSlot.astro';
-import { stores, storesIn, getArea, per30, fmtRange, won, num, ym, areaStats, josa, weekdayRank, metaOf, type Store } from '../../lib/data';
+import { stores, storesIn, getArea, won, num, ym, areaStats, est, totalRank, byTotal, metaOf, type Store } from '../../lib/data';
+import { fmtTotal, condLabel, DEFAULT_COND, dayLabel, type Fee } from '../../lib/fee';
 import { ICON } from '../../lib/icons';
 import RouteSheet from '../../components/RouteSheet.astro';
 import Item from '../../components/StoreItem.astro';
@@ -13,36 +14,60 @@ export function getStaticPaths() {
 }
 const { s } = Astro.props as { s: Store };
 const area = getArea(s.area);
-const wd = per30(s, 'weekday');
-const we = per30(s, 'weekend');
-const st = areaStats(storesIn(area.slug));
-const month = ym(s.checkedAt);
-const unitLabel = s.price ? (s.price.unitMinutes === 60 ? '1시간' : `${s.price.unitMinutes}분`) : '';
-
-const title = `${s.name} 요금·예약 안내 (${month})`;
-const description = s.price
-  ? `${s.name} 대관 요금은 평일 ${unitLabel} ${fmtRange(s.price.weekday)}, 주말·공휴일 ${fmtRange(s.price.weekend)}이에요. ${s.hours ? `운영시간 ${s.hours}. ` : ''}${area.name} 다른 무인키즈카페와 가격을 비교해 보세요.`
-  : `${s.name}의 위치, 운영시간, 예약 방법과 ${area.name} 다른 무인키즈카페 요금을 비교해 보세요.`;
-
-// 동네 평균과 비교 (평일 30분 최저가 기준)
-const diff = wd && st.avgWeekday ? wd[0] - st.avgWeekday : null;
 const all = storesIn(area.slug);
-const wdv = (o: Store) => per30(o, 'weekday')?.[0] ?? Infinity;
-const minWd = Math.min(...all.map(wdv));
-const ranked = [...all].sort((a, b) => wdv(a) - wdv(b));
-const others = ranked.filter((o) => o.slug !== s.slug).slice(0, 5);
-const rank = weekdayRank(s, all);
-const isLow = wdv(s) === minWd && wdv(s) !== Infinity;
+const st = areaStats(all);
+const month = ym(s.checkedAt);
+const e = est(s);
+const rank = totalRank(s, all);
+const isLow = st.cheapest?.s.slug === s.slug;
+const others = byTotal(all).filter((o) => o.slug !== s.slug && o.fee?.model !== 'free').slice(0, 5);
 
+// 원래 요금표 (매장 표기 그대로)
+type Row = [string, string];
+function feeRows(f: Fee | null): Row[] {
+  if (!f) return [];
+  const w = (v: number) => num(v) + '원';
+  switch (f.model) {
+    case 'hourly': {
+      const same = JSON.stringify(f.kid.wd) === JSON.stringify(f.kid.we);
+      const rows: Row[] = [];
+      for (const d of (same ? ['wd'] : ['wd', 'we']) as ('wd' | 'we')[])
+        for (const [h, v] of Object.entries(f.kid[d])) rows.push([`아이 ${same ? '' : dayLabel(d) + ' '}${h}시간`, w(v)]);
+      rows.push(['보호자', w(f.guardian) + (f.guardianWe != null ? ` · 주말 ${w(f.guardianWe)}` : '')]);
+      if (f.extra10) rows.push(['초과 10분', w(f.extra10)]);
+      return rows;
+    }
+    case 'pass': {
+      const lab = (d: 'wd' | 'we') => (f.hours[d] == null ? '종일권' : `${f.hours[d]}시간권`);
+      return [[`아이 평일 ${lab('wd')}`, w(f.kid.wd)], [`아이 주말 ${lab('we')}`, w(f.kid.we)], [f.adultLabel ?? '보호자', w(f.guardian) + (f.guardianWe != null ? ` · 주말 ${w(f.guardianWe)}` : '')], ...(f.extra10 ? [['초과 10분', w(f.extra10)] as Row] : [])];
+    }
+    case 'program':
+      return [['아이 체험', w(f.kid.wd) + (f.kid.we !== f.kid.wd ? ` · 주말 ${w(f.kid.we)}` : '')], ['보호자', w(f.guardian)]];
+    case 'room': {
+      const u = f.unit === 60 ? '1시간' : `${f.unit}분`;
+      const r = (x: [number, number]) => (x[0] === x[1] ? w(x[0]) : `${num(x[0])}~${w(x[1])}`);
+      return [[`평일 ${u}`, r(f.price.wd)], [`주말·공휴일 ${u}`, r(f.price.we)], ['인원', '추가 요금 없음']];
+    }
+    case 'block':
+      return [[`평일 ${f.hours}시간`, w(f.price.wd)], [`주말 ${f.hours}시간`, w(f.price.we)]];
+    case 'free':
+      return [['이용료', '무료'], ['대상', f.note]];
+  }
+}
+const rows = feeRows(s.fee);
+const condTxt = `${condLabel(DEFAULT_COND)} · 평일`;
+const title = `${s.name} 요금 · 이용 시간 (${month})`;
+const description = s.fee
+  ? `${s.name} 요금. ${condTxt} 예상 ${fmtTotal(e)}${e.t != null && s.fee.model !== 'free' ? '원' : ''}(${e.br}). ${rows.slice(0, 3).map((r) => r.join(' ')).join(', ')}. ${area.name} 키즈카페 ${st.comparableCount}곳 비교.`
+  : `${s.name} 위치 · 운영시간 · 예약 방법. ${area.name} 키즈카페 요금 비교.`;
 const base = Astro.site!;
 const url = (p: string) => new URL(link(p), base).href;
-const prices = [wd?.[0], we?.[1]].filter(Boolean) as number[];
 const jsonld = [
   {
     '@context': 'https://schema.org', '@type': 'BreadcrumbList',
     itemListElement: [
       { '@type': 'ListItem', position: 1, name: '홈', item: url('/') },
-      { '@type': 'ListItem', position: 2, name: `${area.name} 무인키즈카페`, item: url(`/${area.slug}/`) },
+      { '@type': 'ListItem', position: 2, name: `${area.name} 키즈카페`, item: url(`/${area.slug}/`) },
       { '@type': 'ListItem', position: 3, name: s.name, item: url(`/${area.slug}/${s.slug}/`) },
     ],
   },
@@ -53,13 +78,11 @@ const jsonld = [
     ...(s.address && { address: { '@type': 'PostalAddress', streetAddress: s.address, addressRegion: area.region, addressCountry: 'KR' } }),
     ...(s.lat != null && { geo: { '@type': 'GeoCoordinates', latitude: s.lat, longitude: s.lng } }),
     ...(s.phone && { telephone: s.phone }),
-    ...(prices.length && { priceRange: `₩${Math.min(...prices).toLocaleString('ko-KR')}~₩${Math.max(...prices).toLocaleString('ko-KR')} (30분)` }),
     ...(s.open24 && { openingHours: 'Mo-Su 00:00-24:00' }),
   },
 ];
 const mailSubject = encodeURIComponent(`[정보 수정] ${s.name}`);
 const photoSubject = encodeURIComponent(`[사진 등록] ${s.name}`);
-const tilde = (r: [number, number] | null) => (r && r[0] !== r[1] ? '~' : '');
 const facilities = [s.open24 && '24시간', s.partyOk && '단독 대관', s.parkingFree && '무료 주차', s.water && '워터룸'].filter(Boolean) as string[];
 const tags = [...new Set([...facilities, ...s.features])];
 const meta = metaOf(s).slice(0, 2);
@@ -76,8 +99,8 @@ const hasBar = !!(s.bookingUrl || s.phone);
 
   <main class:list={['sd', { 'has-bar': hasBar }]} data-sd>
     <div class="shead">
-      <nav class="crumbs" aria-label="위치"><a href={link('/')}>홈</a> › <a href={link(`/${area.slug}/`)}>{area.name} 무인키즈카페</a></nav>
-      <h1>{s.brand} <span>{s.branch}</span></h1>
+      <nav class="crumbs" aria-label="위치"><a href={link('/')}>홈</a> › <a href={link(`/${area.slug}/`)}>{area.name} 키즈카페</a> › {s.kind}</nav>
+      <h1>{s.brand} {s.branch && <span>{s.branch}</span>}</h1>
       <p class="meta">{meta.map((t, i) => <>{i > 0 && <i aria-hidden="true">|</i>}{t}</>)}</p>
     </div>
 
@@ -98,21 +121,30 @@ const hasBar = !!(s.bookingUrl || s.phone);
     </div>
 
     <section class="blk" aria-labelledby="p-h">
-      <h2 id="p-h">요금 <small>30분 기준</small></h2>
-      {s.price ? (
-        <table class="ptab num">
-          <tr><th scope="row">평일</th><td>{num(wd![0])}원{tilde(wd)}{isLow && <span class="low">최저</span>}</td></tr>
-          <tr><th scope="row">주말·공휴일</th><td>{num(we![0])}원{tilde(we)}</td></tr>
-        </table>
+      <h2 id="p-h" class="sr">요금</h2>
+      {s.fee ? (
+        <div class="tot num">
+          <div class="tot-h"><span>{condTxt}</span><a href={link(`/${area.slug}/`)}>조건 변경</a></div>
+          <div class="tot-v"><b class:list={{ 'is-low': isLow }}>{e.t == null ? '요금 미확인' : s.fee.model === 'free' ? '무료' : <>{num(e.t)}<small>원{e.hi ? '~' : ''}</small></>}</b>{isLow && <span class="low">최저</span>}</div>
+          <div class="tot-br">{e.br}</div>
+          {e.flags.length > 0 && <div class="tot-f">{e.flags.map((f) => <span>{f}</span>)}</div>}
+          {rank && (
+            <dl class="kv">
+              <dt>{area.name} {rank.of}곳 중</dt><dd>{rank.rank}번째로 저렴</dd>
+              <dt>같은 조건 평균</dt><dd>{won(st.avg)}</dd>
+            </dl>
+          )}
+        </div>
       ) : (
-        <p class="nop">공개 요금 미확인. 매장 예약 화면 확인 필요.</p>
+        <p class="nop">공개 요금 미확인</p>
       )}
-      <dl class="kv num">
-        {rank && <><dt>{area.name} 순위</dt><dd>평일 {rank.rank}위 / {rank.of}곳</dd></>}
-        {st.avgWeekday && <><dt>{area.name} 평균</dt><dd>{won(st.avgWeekday)}{diff !== null && diff !== 0 && <span class="dim"> ({diff > 0 ? '+' : '−'}{num(Math.abs(diff))}원)</span>}</dd></>}
-        {s.price && s.price.unitMinutes !== 30 && <><dt>매장 표기</dt><dd>{unitLabel} 평일 {fmtRange(s.price.weekday)}, 주말 {fmtRange(s.price.weekend)}</dd></>}
-        <dt>최소 이용</dt><dd class:list={{ dim: !s.minUse }}>{s.minUse ?? '정보 없음'}</dd>
-      </dl>
+      {rows.length > 0 && (
+        <>
+          <h3 class="h3">매장 요금표</h3>
+          <table class="ptab num">{rows.map(([k, v]) => <tr><th scope="row">{k}</th><td>{v}</td></tr>)}</table>
+        </>
+      )}
+      {s.notes.length > 0 && <ul class="notes">{s.notes.map((x) => <li>{x}</li>)}</ul>}
     </section>
 
     <section class="blk" aria-labelledby="i-h">
@@ -124,23 +156,23 @@ const hasBar = !!(s.bookingUrl || s.phone);
         <li><Fragment set:html={ICON.car} /><span>{s.parkingFree ? '무료 주차' : '주차 매장 문의'}</span></li>
         {tags.length > 0 && <li><Fragment set:html={ICON.star} /><span>{tags.join(', ')}</span></li>}
       </ul>
-      {s.lat != null && <div class="minimap" data-minimap data-lat={s.lat} data-lng={s.lng} data-name={s.brand} data-short={s.short} data-wd={wd?.[0] ?? ''} data-we={we?.[0] ?? ''}></div>}
+      {s.lat != null && <div class="minimap" data-minimap data-lat={s.lat} data-lng={s.lng} data-name={s.brand} data-short={s.short} data-text={s.fee ? fmtTotal(e) : ''}></div>}
     </section>
 
     <AdSlot slot={import.meta.env.PUBLIC_ADSENSE_SLOT_DETAIL} />
 
     <section class="blk more" aria-labelledby="m-h">
-      <div class="mh"><h2 id="m-h">{area.name} 다른 키즈룸</h2><span>평일 가격순</span></div>
+      <div class="mh"><h2 id="m-h">{area.name} 다른 키즈카페</h2><span>총액 낮은 순</span></div>
       <ol class="olist">
-        {others.map((o) => <Item s={o} low={wdv(o) === minWd && minWd !== Infinity} />)}
+        {others.map((o) => <Item s={o} low={st.cheapest?.s.slug === o.slug} />)}
       </ol>
-      <a class="btn wide" href={link(`/${area.slug}/`)}>{area.name} 지도 · {all.length}곳</a>
+      <a class="btn wide" href={link(`/${area.slug}/`)}>{area.name} 키즈카페 지도 · {all.length}곳</a>
     </section>
 
     <AdSlot slot={import.meta.env.PUBLIC_ADSENSE_SLOT_DETAIL} />
 
     <section class="src">
-      <p>출처 {s.sources.length ? s.sources.map((x, i) => <>{i > 0 && ', '}<a href={x.url} rel="nofollow noopener" target="_blank">{x.label}</a></>) : '매장 공개 정보'}, {s.checkedAt} 확인<br />예약 전 매장 확인 필요. 본 사이트는 매장과 무관한 정보 정리 서비스.</p>
+      <p>출처 {s.sources.length ? s.sources.map((x, i) => <>{i > 0 && ', '}<a href={x.url} rel="nofollow noopener" target="_blank">{x.label}</a></>) : '매장 공개 정보'}, {s.checkedAt} 확인<br />입장료 합계 기준 · 할인가 · 음료 · 양말 · 주차 제외 · 방문 전 매장 확인<br />매장과 무관한 정보 정리 서비스</p>
       <p class="links"><a href={`mailto:${SITE.contactEmail}?subject=${mailSubject}`}>정보 수정 요청</a><a href={`mailto:${SITE.contactEmail}?subject=${photoSubject}`}>매장 사진 등록</a></p>
     </section>
   </main>
@@ -187,10 +219,9 @@ const hasBar = !!(s.bookingUrl || s.phone);
   const el = document.querySelector<HTMLElement>('[data-minimap]');
   if (el) {
     const lat = Number(el.dataset.lat), lng = Number(el.dataset.lng);
-    const wd = Number(el.dataset.wd), we = Number(el.dataset.we);
-    const pin = { id: 'x', name: el.dataset.name || '', short: el.dataset.short || '', lat, lng, wd: wd ? [wd, wd] as [number, number] : null, we: we ? [we, we] as [number, number] : null };
+    const pin = { id: 'x', name: el.dataset.name || '', short: el.dataset.short || '', lat, lng, text: el.dataset.text || null };
     createMap(el, [lat, lng], 15).then((m) => {
-      m.setPins([pin], 'wd', new Set(), () => {});
+      m.setPins([pin], new Set(), () => {});
       m.highlight('x');
       m.setView({ lat, lng, zoom: 15 });
     });
@@ -230,7 +261,20 @@ const hasBar = !!(s.bookingUrl || s.phone);
   .ptab tr:last-child th, .ptab tr:last-child td { border-bottom: 0; }
   .ptab th { color: var(--ink-3); font-weight: 400; }
   .ptab td { text-align: right; font-weight: 700; }
-  .ptab .low { margin-left: 6px; vertical-align: 1px; }
+  .tot { border: 1px solid var(--line); border-radius: 12px; padding: 14px 16px; }
+  .tot-h { display: flex; justify-content: space-between; font-size: 13px; color: var(--sub); }
+  .tot-h a { color: var(--sub); }
+  .tot-v { display: flex; align-items: center; gap: 8px; margin-top: 4px; }
+  .tot-v b { font-size: 26px; font-weight: 800; line-height: 34px; }
+  .tot-v b small { font-size: 17px; }
+  .tot-v b.is-low { color: var(--low-ink); }
+  .tot-br { font-size: 14px; color: var(--ink-3); }
+  .tot-f { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 8px; }
+  .tot-f span { font-size: 12px; line-height: 18px; color: var(--sub); border: 1px solid var(--line); padding: 0 6px; border-radius: 4px; }
+  .tot .kv { border-top: 1px solid var(--line-2); padding-top: 10px; grid-template-columns: 1fr auto; }
+  .tot .kv dd { text-align: right; font-weight: 700; }
+  .h3 { font-size: 15px; font-weight: 700; margin: 20px 0 8px; }
+  .notes { margin: 10px 0 0; padding-left: 18px; font-size: 14px; line-height: 21px; color: var(--ink-3); }
   .nop { margin: 0; font-size: 14px; color: var(--sub); }
   .kv { display: grid; grid-template-columns: 96px 1fr; row-gap: 6px; margin: 12px 0 0; font-size: 14px; }
   .kv dt { color: var(--sub); }

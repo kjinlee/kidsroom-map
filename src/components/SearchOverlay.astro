@@ -3,29 +3,30 @@
 // 열기: data-open-search 가 붙은 요소를 누르면 열려요. 뒤로가기 버튼으로 닫혀요.
 import { link } from '../lib/paths';
 import { ICON } from '../lib/icons';
-import { areas, stores, storesIn, areaStats, getArea, per30, place, num } from '../lib/data';
+import { areas, stores, storesIn, areaStats, getArea, est, place } from '../lib/data';
+import { fmtTotal } from '../lib/fee';
 
 const areaIdx = areas.map((a) => {
   const st = areaStats(storesIn(a.slug));
   return { slug: a.slug, name: a.name, region: a.region, count: st.count, min: st.cheapest?.v ?? null, url: link(`/${a.slug}/`), center: a.center, keys: [a.name, a.region, ...a.aliases].join(' ') };
 });
 const storeIdx = stores.map((s) => {
-  const wd = per30(s, 'weekday');
+  const e = est(s);
   return {
     id: s.slug, name: s.name, area: s.area, areaName: getArea(s.area).name, place: place(s), geo: s.lat != null,
-    wd: wd ? num(wd[0]) + '원' + (wd[0] !== wd[1] ? '~' : '') : null,
+    wd: s.fee?.model === 'free' ? '무료' : e.t != null ? fmtTotal(e).replace('~', '') + '원' + (e.hi ? '~' : '') : null,
     url: link(`/${s.area}/${s.slug}/`), mapUrl: link(`/${s.area}/`) + `?s=${s.slug}`,
     keys: `${s.name} ${s.brand} ${s.branch} ${s.dong} ${getArea(s.area).name}`,
   };
 });
 ---
-<div class="so" data-search-overlay hidden role="dialog" aria-modal="true" aria-label="동네·키즈룸 검색">
+<div class="so" data-search-overlay hidden role="dialog" aria-modal="true" aria-label="동네·키즈카페 검색">
   <div class="so-panel">
     <div class="so-head">
       <button type="button" class="ib" data-so-close aria-label="검색 닫기"><Fragment set:html={ICON.back} /></button>
       <label class="so-input">
-        <span class="sr">동네 또는 키즈룸 이름</span>
-        <input type="search" data-so-q placeholder="동네 또는 키즈룸 이름" autocomplete="off" enterkeyhint="search" />
+        <span class="sr">동네 또는 키즈카페 이름</span>
+        <input type="search" data-so-q placeholder="동네 또는 키즈카페 이름" autocomplete="off" enterkeyhint="search" />
         <button type="button" class="so-clear" data-so-clear aria-label="입력 지우기" hidden><Fragment set:html={ICON.close} /></button>
       </label>
     </div>
@@ -44,7 +45,7 @@ const storeIdx = stores.map((s) => {
             {areaIdx.map((a) => (
               <li><a class="so-area" href={a.url}>
                 <span class="tile" aria-hidden="true"><Fragment set:html={ICON.map} /></span>
-                <span class="txt"><strong>{a.name}</strong> <em>{a.region}</em><small class="num">{a.count}곳{a.min ? ` · 평일 30분 ${num(a.min)}원부터` : ''}</small></span>
+                <span class="txt"><strong>{a.name}</strong> <em>{a.region}</em><small class="num">{a.count}곳{a.min ? ` · 2시간 ${a.min.toLocaleString('ko-KR')}원부터` : ''}</small></span>
                 <span class="chev"><Fragment set:html={ICON.chevRight} /></span>
               </a></li>
             ))}
@@ -149,7 +150,7 @@ const storeIdx = stores.map((s) => {
           btn.addEventListener('click', (e) => { e.preventDefault(); go(a.url); });
           const tile = document.createElement('span'); tile.className = 'tile'; tile.innerHTML = root.querySelector('.so-area .tile')!.innerHTML;
           const tx = document.createElement('span'); tx.className = 'txt';
-          const st = document.createElement('strong'); st.append(mark(a.name + ' 무인키즈카페', raw));
+          const st = document.createElement('strong'); st.append(mark(a.name + ' 키즈카페', raw));
           const sm = document.createElement('small'); sm.className = 'num'; sm.textContent = `${a.region} · ${a.count}곳${a.min ? ` · 평일 ${a.min.toLocaleString('ko-KR')}원부터` : ''}`;
           tx.append(st, sm);
           btn.append(tile, tx); li.append(btn); ul.append(li);
@@ -158,7 +159,7 @@ const storeIdx = stores.map((s) => {
       }
       if (ss.length) {
         if (as.length) { const gap = document.createElement('div'); gap.className = 'so-gap'; out.push(gap); }
-        out.push(head('키즈룸', ss.length));
+        out.push(head('키즈카페', ss.length));
         const ul = document.createElement('ul'); ul.className = 'so-list';
         for (const s of ss) {
           const li = document.createElement('li');
@@ -176,7 +177,7 @@ const storeIdx = stores.map((s) => {
           const mt = document.createElement('small'); mt.textContent = s.geo ? s.place : '위치 확인 중 · 상세 보기';
           tx.append(nm, mt);
           const pr = document.createElement('span'); pr.className = 'pr';
-          const lb = document.createElement('small'); lb.textContent = '평일 30분';
+          const lb = document.createElement('small'); lb.textContent = '2시간';
           const v = document.createElement('b'); v.className = 'num'; v.textContent = s.wd ?? '미확인';
           if (!s.wd) v.classList.add('unk');
           pr.append(lb, v);

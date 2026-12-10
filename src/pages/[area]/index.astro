@@ -2,8 +2,7 @@
 import { link } from '../../lib/paths';
 import Base from '../../layouts/Base.astro';
 import MapApp from '../../components/MapApp.astro';
-import AdSlot from '../../components/AdSlot.astro';
-import { areas, storesIn, areaStats, won, ym, per30, josa, type Area } from '../../lib/data';
+import { areas, storesIn, areaStats, est, won, ym, josa, type Area } from '../../lib/data';
 
 export function getStaticPaths() {
   return areas.map((a) => ({ params: { area: a.slug }, props: { area: a } }));
@@ -12,39 +11,42 @@ const { area } = Astro.props as { area: Area };
 const list = storesIn(area.slug);
 const st = areaStats(list);
 const month = ym(st.lastChecked);
-const title = `${area.name} 무인키즈카페 요금 비교 (${month})`;
-const description = `${area.name} 무인 키즈카페·키즈파티룸 ${st.count}곳의 평일·주말 30분 대관 요금을 지도에서 비교하세요.` +
-  (st.cheapest ? ` 평일 30분 최저 ${won(st.cheapest.v)}(${st.cheapest.s.name}),` : '') +
-  (st.priciest ? ` 주말 최고 ${won(st.priciest.v)}.` : '') + ` ${month} 확인.`;
+const title = `${area.name} 키즈카페 가격 비교 (${month})`;
+const description = `${area.name} 키즈카페 ${st.count}곳 요금 비교. 아이 1명 · 보호자 1명 · 2시간 기준 예상 총액` +
+  (st.cheapest ? ` 최저 ${won(st.cheapest.v)}(${st.cheapest.s.name}),` : '') +
+  (st.avg ? ` 평균 ${won(st.avg)}.` : '') + ` 일반 · 대형 · 체험형 · 무인 대관. ${month} 확인.`;
 
 const base = Astro.site!;
 const url = (p: string) => new URL(link(p), base).href;
+const top3 = st.ranked.slice(0, 3);
+const rooms = st.byKind('무인 대관').filter((s) => s.fee);
 const faqs = [
   {
-    q: `${area.name} 무인키즈카페 평균 요금은 얼마인가요?`,
-    a: st.pricedCount
-      ? `요금이 공개된 ${st.pricedCount}곳 기준으로 30분 대관 평균은 평일 약 ${won(st.avgWeekday)}, 주말·공휴일 약 ${won(st.avgWeekend)}이에요. 가장 저렴한 곳은 ${st.cheapest!.s.name}(평일 30분 ${won(st.cheapest!.v)}부터)이에요.`
-      : '아직 공개된 요금이 없어요.',
+    q: `${area.name} 키즈카페 2시간 이용 요금은 얼마인가요?`,
+    a: st.cheapest
+      ? `아이 1명 · 보호자 1명 · 평일 2시간 기준 ${st.comparableCount}곳 평균 ${won(st.avg)}. 최저 ${st.cheapest.s.name} ${won(st.cheapest.v)}, 최고 ${st.priciest!.s.name} ${won(st.priciest!.v)}.`
+      : '공개 요금 미확인.',
   },
   {
-    q: `${area.name}에 24시간 운영하는 무인키즈카페가 있나요?`,
-    a: st.open24.length ? `${josa(st.open24.map((s) => s.name).join(', '), '이', '가')} 24시간 운영해요. 야간이나 이른 아침에도 예약할 수 있어요.` : '현재 정리된 매장 중에는 24시간 운영하는 곳이 없어요.',
+    q: `${area.name}에서 가장 저렴한 키즈카페는 어디인가요?`,
+    a: top3.length ? top3.map((s, i) => `${i + 1}위 ${s.name} ${won(est(s).t!)}`).join(', ') + ' (아이 1명 · 보호자 1명 · 평일 2시간).' : '공개 요금 미확인.',
   },
   {
-    q: `${area.name}에서 아이 생일파티 대관이 되는 곳은 어디인가요?`,
-    a: st.party.length ? `${josa(st.party.map((s) => s.name).join(', '), '은', '는')} 파티용품이나 포토존을 갖추고 있거나 단독 대관을 내세우는 곳이에요. 인원 기준과 추가 요금은 매장마다 달라요.` : '파티 대관을 내세운 매장이 아직 없어요.',
+    q: '아이가 여러 명이면 어디가 유리한가요?',
+    a: rooms.length ? `무인 대관(${rooms.map((s) => s.short).join(', ')})은 방 단위 요금이라 인원이 늘어도 금액이 같음. 아이 3명 이상이면 일반 키즈카페보다 저렴해지는 경우 있음. 지도 위 조건에서 아이 수 변경 가능.` : '방 단위 대관 매장 정보 없음.',
   },
   {
-    q: '무인키즈카페는 예약 없이 가도 되나요?',
-    a: '대부분 한 팀만 쓰는 대관형이라 네이버 예약 등으로 미리 예약해야 해요. 예약하면 출입 비밀번호를 문자나 카카오톡으로 받는 방식이 많아요.',
+    q: '평일 3시간권 · 종일권은 어떻게 계산하나요?',
+    a: '시간권 · 종일권 매장은 2시간만 이용해도 이용권 금액 그대로 계산. 음료 · 미끄럼방지 양말 · 주차 · 초과 요금은 제외.',
   },
+  ...(st.open24.length ? [{ q: `${area.name}에 24시간 운영하는 곳이 있나요?`, a: `${josa(st.open24.map((s) => s.name).join(', '), '이', '가')} 24시간 운영.` }] : []),
 ];
 const jsonld = [
   {
     '@context': 'https://schema.org', '@type': 'BreadcrumbList',
     itemListElement: [
       { '@type': 'ListItem', position: 1, name: '홈', item: url('/') },
-      { '@type': 'ListItem', position: 2, name: `${area.name} 무인키즈카페`, item: url(`/${area.slug}/`) },
+      { '@type': 'ListItem', position: 2, name: `${area.name} 키즈카페`, item: url(`/${area.slug}/`) },
     ],
   },
   {
@@ -56,27 +58,19 @@ const jsonld = [
     mainEntity: faqs.map((f) => ({ '@type': 'Question', name: f.q, acceptedAnswer: { '@type': 'Answer', text: f.a } })),
   },
 ];
-const cheap3 = list.filter((s) => s.price).sort((a, b) => per30(a, 'weekday')![0] - per30(b, 'weekday')![0]).slice(0, 3);
 ---
 <Base title={title} description={description} jsonld={jsonld} app>
-  <MapApp stores={list} center={area.center} zoom={area.zoom} mapLabel={`${area.name} 무인키즈카페 지도`} area={area}>
-    <h1 slot="intro">{area.name} 무인키즈카페</h1>
+  <MapApp stores={list} center={area.center} zoom={area.zoom} mapLabel={`${area.name} 키즈카페 지도`} area={area}>
+    <h1 slot="intro">{area.name} 키즈카페</h1>
 
     <nav class="crumbs" aria-label="위치"><a href={link('/')}>홈</a> › {area.name}</nav>
-    <p>
-      {area.region} {area.name}의 무인 키즈카페·키즈파티룸 {st.count}곳의 30분 대관 요금을 모았어요.
-      {st.cheapest && <> 평일 30분 <strong>{won(st.cheapest.v)}</strong>부터,</>}
-      {st.priciest && <> 주말 최고 <strong>{won(st.priciest.v)}</strong>.</>}
-    </p>
+    <p>{area.region} {area.name} 키즈카페 {st.count}곳 · 아이 1명 · 보호자 1명 · 평일 2시간 기준 예상 총액 비교.</p>
 
     <section class="summary">
-      <h2>{area.name} 무인키즈카페 한눈에 정리</h2>
-      <h3>평일에 가장 저렴한 곳</h3>
-      <ol>{cheap3.map((s) => <li><a href={link(`/${area.slug}/${s.slug}/`)}>{s.name}</a> · {won(per30(s, 'weekday')![0])}부터</li>)}</ol>
-      <h3>24시간 운영</h3>
-      {st.open24.length ? <ul>{st.open24.map((s) => <li><a href={link(`/${area.slug}/${s.slug}/`)}>{s.name}</a></li>)}</ul> : <p>없음</p>}
-      <h3>워터룸이 있는 곳</h3>
-      {st.water.length ? <ul>{st.water.map((s) => <li><a href={link(`/${area.slug}/${s.slug}/`)}>{s.name}</a></li>)}</ul> : <p>없음</p>}
+      <h2>{area.name} 키즈카페 가격 순위</h2>
+      <ol>{st.ranked.map((s) => <li><a href={link(`/${area.slug}/${s.slug}/`)}>{s.name}</a> · {s.kind} · {won(est(s).t!)}{est(s).hi ? '~' : ''}</li>)}</ol>
+      {st.free.length > 0 && <><h3>무료</h3><ul>{st.free.map((s) => <li><a href={link(`/${area.slug}/${s.slug}/`)}>{s.name}</a> · {s.notes[0]}</li>)}</ul></>}
+      {st.water.length > 0 && <><h3>워터룸</h3><ul>{st.water.map((s) => <li><a href={link(`/${area.slug}/${s.slug}/`)}>{s.name}</a></li>)}</ul></>}
     </section>
 
     <section class="faq">
@@ -89,7 +83,7 @@ const cheap3 = list.filter((s) => s.price).sort((a, b) => per30(a, 'weekday')![0
       ))}
     </section>
 
-    <p class="src">요금은 {month}에 각 매장이 공개한 정보를 기준으로 정리했어요. 바뀐 정보가 있다면 <a href={link('/contact/')}>알려 주세요</a>.</p>
+    <p class="src">{month} 기준 · 매장 공개 요금 · 방문 전 매장 확인 · <a href={link('/contact/')}>정보 수정 요청</a></p>
   </MapApp>
 </Base>
 

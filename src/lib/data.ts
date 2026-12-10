@@ -2,21 +2,25 @@ import { link } from './paths';
 import areasJson from '../data/areas.json';
 import storesJson from '../data/stores.json';
 
-export type Range = [number, number];
-export type Day = 'weekday' | 'weekend';
-export interface Price { unitMinutes: number; weekday: Range; weekend: Range }
+import { estimate, comparable, DEFAULT_COND, type Fee, type Cond, type Estimate } from './fee';
+
+export type Kind = '일반' | '대형' | '체험형' | '무인 대관' | '공공';
+export const KINDS: Kind[] = ['일반', '대형', '체험형', '무인 대관'];
 export interface Store {
   slug: string; area: string; name: string; short: string; brand: string; branch: string;
-  dong: string; address: string;
-  lat: number | null; lng: number | null; price: Price | null;
+  dong: string; address: string; kind: Kind;
+  lat: number | null; lng: number | null;
+  /** 요금 모델. 공개 요금이 없으면 null */
+  fee: Fee | null;
+  /** 요금표 아래 메모 (짧은 명사형) */
+  notes: string[];
   hours: string; hoursShort: string; open24: boolean; booking: string; partyOk: boolean;
   parkingFree: boolean; water: boolean; features: string[]; phone?: string;
   /** 검증된 예약 링크가 있을 때만 값을 넣으세요. 없으면 null */
   bookingUrl: string | null;
-  /** 최소 이용시간·예약 단위 (확인된 경우만). 예: "1시간부터 30분 단위" */
   minUse: string | null;
   sources: { label: string; url: string }[]; checkedAt: string;
-  /** 매장이 보내 준(사용 허락을 받은) 사진만. 없으면 비워 두면 썸네일 자리가 생기지 않아요. */
+  /** 매장이 보내 준(사용 허락을 받은) 사진만 */
   photos?: Photo[];
 }
 export interface Photo { src: string; alt: string; credit?: string }
@@ -28,25 +32,18 @@ export const stores = storesJson as Store[];
 export const getArea = (slug: string) => areas.find((a) => a.slug === slug)!;
 export const storesIn = (area: string) => stores.filter((s) => s.area === area);
 
-/** 30분 기준으로 환산한 가격 범위 (1시간 단위 매장은 반으로 나눔) */
-export function per30(s: Store, day: Day): Range | null {
-  if (!s.price) return null;
-  const f = 30 / s.price.unitMinutes;
-  const [a, b] = s.price[day];
-  return [Math.round(a * f), Math.round(b * f)];
+/** 기본 조건(아이 1 · 보호자 1 · 2시간 · 평일 등) 예상 총액 */
+export const est = (s: Store, c: Cond = DEFAULT_COND): Estimate => estimate(s.fee, c);
+export const isComparable = (s: Store, c: Cond = DEFAULT_COND) => comparable(s.fee, est(s, c));
+/** 비교 가능한 매장을 총액 낮은 순으로 (비교 불가는 뒤로) */
+export function byTotal(list: Store[], c: Cond = DEFAULT_COND) {
+  const v = (s: Store) => (isComparable(s, c) ? est(s, c).t! : Infinity);
+  return [...list].sort((x, y) => v(x) - v(y) || (x.kind === '공공' ? 1 : 0) - (y.kind === '공공' ? 1 : 0));
 }
-
 export const num = (n: number) => n.toLocaleString('ko-KR');
 export const won = (n: number) => num(n) + '원';
-/** 시작가 표기: 범위면 "14,000원~", 하나면 "20,000원" */
-export const fromPrice = (r: Range | null) => (!r ? '미확인' : won(r[0]) + (r[0] !== r[1] ? '~' : ''));
-export const fmtRange = (r: Range | null) =>
-  !r ? '요금 확인 필요' : r[0] === r[1] ? won(r[0]) : `${num(r[0])}~${won(r[1])}`;
-/** 지도 핀용 짧은 표기: 14000 → 1.4만, 12500 → 1.25만 */
-export const short = (n: number) => (n / 10000).toFixed(n % 1000 === 0 ? 1 : 2) + '만';
-
 /** 지도·목록에서 쓰는 짧은 위치 이름 */
-export const place = (s: Store) => (s.lat == null ? '위치 미확인' : s.dong.split(' · ')[0]);
+export const place = (s: Store) => s.dong.split(' · ')[0] || '위치 미확인';
 /** 시설 칩 */
 export function chipsOf(s: Store) {
   return [s.open24 && '24시간', s.partyOk && '단독 대관', s.parkingFree && '무료 주차', s.water && '워터룸'].filter(Boolean) as string[];
@@ -58,21 +55,18 @@ export function metaOf(s: Store) {
   return [place(s), hours, ...fac.slice(0, 2)].filter(Boolean) as string[];
 }
 
-export function areaStats(list: Store[]) {
-  const priced = list.filter((s) => s.price);
-  const wd = priced.map((s) => ({ s, v: per30(s, 'weekday')![0] }));
-  const we = priced.map((s) => ({ s, v: per30(s, 'weekend')![1] }));
-  const cheapest = [...wd].sort((a, b) => a.v - b.v)[0];
-  const priciest = [...we].sort((a, b) => b.v - a.v)[0];
-  const avg = (k: Day) =>
-    priced.length ? Math.round(priced.reduce((t, s) => t + per30(s, k)![0], 0) / priced.length / 100) * 100 : 0;
+export function areaStats(list: Store[], c: Cond = DEFAULT_COND) {
+  const cmp = byTotal(list, c).filter((s) => isComparable(s, c));
+  const vals = cmp.map((s) => est(s, c).t!);
   return {
     count: list.length,
-    pricedCount: priced.length,
-    cheapest,
-    priciest,
-    avgWeekday: avg('weekday'),
-    avgWeekend: avg('weekend'),
+    comparableCount: cmp.length,
+    cheapest: cmp[0] ? { s: cmp[0], v: vals[0] } : null,
+    priciest: cmp.length ? { s: cmp[cmp.length - 1], v: vals[vals.length - 1] } : null,
+    avg: vals.length ? Math.round(vals.reduce((a, b) => a + b, 0) / vals.length / 100) * 100 : 0,
+    ranked: cmp,
+    byKind: (k: Kind) => list.filter((s) => s.kind === k),
+    free: list.filter((s) => s.fee?.model === 'free'),
     open24: list.filter((s) => s.open24),
     party: list.filter((s) => s.partyOk),
     water: list.filter((s) => s.water),
@@ -80,12 +74,12 @@ export function areaStats(list: Store[]) {
   };
 }
 
-/** 평일 가격 순위 (1부터). 요금이 없으면 null */
-export function weekdayRank(s: Store, list: Store[]) {
-  const v = per30(s, 'weekday')?.[0];
-  if (v == null) return null;
-  const prices = list.map((o) => per30(o, 'weekday')?.[0]).filter((x): x is number => x != null);
-  return { rank: prices.filter((p) => p < v).length + 1, of: prices.length };
+/** 기본 조건 총액 순위 (1부터). 비교 불가면 null */
+export function totalRank(s: Store, list: Store[], c: Cond = DEFAULT_COND) {
+  if (!isComparable(s, c)) return null;
+  const v = est(s, c).t!;
+  const vals = list.filter((o) => isComparable(o, c)).map((o) => est(o, c).t!);
+  return { rank: vals.filter((x) => x < v).length + 1, of: vals.length };
 }
 
 /** '2026-12-09' → '2026년 12월' */
@@ -104,8 +98,8 @@ export const toClient = (list: Store[]) =>
     hours: s.hoursShort,
     lat: s.lat,
     lng: s.lng,
-    wd: per30(s, 'weekday'),
-    we: per30(s, 'weekend'),
+    kind: s.kind,
+    fee: s.fee,
     f: { open24: s.open24, party: s.partyOk, park: s.parkingFree, water: s.water },
     booking: s.bookingUrl,
     phone: s.phone ?? null,

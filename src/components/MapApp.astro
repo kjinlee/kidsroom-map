@@ -53,12 +53,11 @@ const TABS = [
         </div>
       </div>
       <span class="vdiv" aria-hidden="true"></span>
-      <button type="button" class="chip cchip num" data-open-cond aria-haspopup="dialog"><span data-cond-label>아이 1 · 보호자 1 · 2시간</span><Fragment set:html={ICON.chevDown} /></button>
-      <div class="seg dayseg" role="group" aria-label="요일">
-        <button type="button" data-day="wd" aria-pressed="true">평일</button>
-        <button type="button" data-day="we" aria-pressed="false">주말</button>
-      </div>
-      <button type="button" class="chip fchip" data-open-filter aria-haspopup="dialog">종류<span class="cnt num" data-fcount hidden></span><Fragment set:html={ICON.chevDown} /></button>
+      <button type="button" class="chip fchip" data-open-filter aria-haspopup="dialog"><Fragment set:html={ICON.filter} />필터<span class="cnt num" data-fcount hidden></span></button>
+      <button type="button" class="chip pchip" data-pop="day" aria-haspopup="menu"><span data-pl="day">평일</span><Fragment set:html={ICON.chevDown} /></button>
+      <button type="button" class="chip pchip" data-pop="h" aria-haspopup="menu"><span data-pl="h">2시간</span><Fragment set:html={ICON.chevDown} /></button>
+      <button type="button" class="chip pchip" data-pop="k" aria-haspopup="menu"><span data-pl="k">아이 1명</span><Fragment set:html={ICON.chevDown} /></button>
+      <button type="button" class="chip pchip" data-pop="kind" aria-haspopup="menu"><span data-pl="kind">종류</span><Fragment set:html={ICON.chevDown} /></button>
     </div>
   </div>
 
@@ -67,6 +66,7 @@ const TABS = [
     <button type="button" class="fbtn" data-locate aria-label="내 위치로 이동"><Fragment set:html={ICON.locate} /></button>
   </div>
 
+  <div class="pop" data-popm role="menu" hidden></div>
   <div class="cards" data-cards></div>
 
   <aside class="panel" data-panel aria-label={`${areaName} 키즈카페 목록`}>
@@ -116,8 +116,12 @@ const TABS = [
     <div class="fs-back" data-fs-close></div>
     <div class="fs-panel" role="dialog" aria-modal="true" aria-labelledby="fs-title">
       <span class="fs-handle" aria-hidden="true"></span>
-      <div class="fs-head"><h2 id="fs-title">종류 · 시설</h2><button type="button" class="ib" data-fs-close aria-label="필터 닫기"><Fragment set:html={ICON.close} /></button></div>
+      <div class="fs-head"><h2 id="fs-title">필터</h2><button type="button" class="ib" data-fs-close aria-label="필터 닫기"><Fragment set:html={ICON.close} /></button></div>
       <div class="fs-body">
+        <section><h3>요일</h3><div class="segs"><button type="button" data-cd="wd" aria-pressed="true">평일</button><button type="button" data-cd="we" aria-pressed="false">주말·공휴일</button></div></section>
+        <section><h3>이용 시간</h3><div class="segs">{[1, 2, 3, 4].map((h) => <button type="button" data-ch={h} aria-pressed={h === 2 ? 'true' : 'false'}>{h}시간</button>)}</div></section>
+        <section class="stp"><h3>아이</h3><div class="stepper"><button type="button" data-step="k" data-d="-1" aria-label="아이 한 명 빼기">−</button><b class="num" data-v="k">1</b><button type="button" data-step="k" data-d="1" aria-label="아이 한 명 더하기">+</button></div></section>
+        <section class="stp"><h3>보호자</h3><div class="stepper"><button type="button" data-step="g" data-d="-1" aria-label="보호자 한 명 빼기">−</button><b class="num" data-v="g">1</b><button type="button" data-step="g" data-d="1" aria-label="보호자 한 명 더하기">+</button></div></section>
         <section><h3>종류</h3>
           <div class="opts">{KINDS.map((k) => <button type="button" class="chip opt" data-fsk={k} aria-pressed="false">{k}</button>)}</div>
         </section>
@@ -129,7 +133,7 @@ const TABS = [
             <button type="button" class="chip opt" data-fsf="open24" aria-pressed="false">24시간</button>
           </div>
         </section>
-        <p class="fs-note">미확인 정보는 조건 미충족으로 처리</p>
+        <p class="fs-note">입장료 합계 · 음료·양말·주차 제외 · 영아 할인 미반영</p>
       </div>
       <div class="fs-foot">
         <button type="button" class="btn" data-fs-reset><Fragment set:html={ICON.reset} />초기화</button>
@@ -138,33 +142,10 @@ const TABS = [
     </div>
   </div>
 
-  <div class="fs" data-cs hidden>
-    <div class="fs-back" data-cs-close></div>
-    <div class="fs-panel" role="dialog" aria-modal="true" aria-labelledby="cs-title">
-      <span class="fs-handle" aria-hidden="true"></span>
-      <div class="fs-head"><h2 id="cs-title">비교 조건</h2><button type="button" class="ib" data-cs-close aria-label="닫기"><Fragment set:html={ICON.close} /></button></div>
-      <div class="fs-body">
-        <section class="stp"><h3>아이</h3><div class="stepper"><button type="button" data-step="k" data-d="-1" aria-label="아이 한 명 빼기">−</button><b class="num" data-v="k">1</b><button type="button" data-step="k" data-d="1" aria-label="아이 한 명 더하기">+</button></div></section>
-        <section class="stp"><h3>보호자</h3><div class="stepper"><button type="button" data-step="g" data-d="-1" aria-label="보호자 한 명 빼기">−</button><b class="num" data-v="g">1</b><button type="button" data-step="g" data-d="1" aria-label="보호자 한 명 더하기">+</button></div></section>
-        <section><h3>이용 시간</h3>
-          <div class="segs">{[1, 2, 3, 4].map((h) => <button type="button" data-ch={h} aria-pressed={h === 2 ? 'true' : 'false'}>{h}시간</button>)}</div>
-        </section>
-        <section><h3>요일</h3>
-          <div class="segs"><button type="button" data-cd="wd" aria-pressed="true">평일</button><button type="button" data-cd="we" aria-pressed="false">주말·공휴일</button></div>
-        </section>
-        <p class="fs-note">입장료 합계 · 음료·양말·주차 제외 · 영아 할인 미반영</p>
-      </div>
-      <div class="fs-foot">
-        <button type="button" class="btn" data-cs-reset><Fragment set:html={ICON.reset} />초기화</button>
-        <button type="button" class="btn btn-primary fs-apply num" data-cs-apply>비교</button>
-      </div>
-    </div>
-  </div>
-
   <SearchOverlay />
   <RouteSheet />
   <script type="application/json" data-pins is:inline set:html={JSON.stringify(pins)}></script>
-  <template data-icons set:html={`<i data-k="close">${ICON.close}</i><i data-k="route">${ICON.route}</i><i data-k="share">${ICON.share}</i><i data-k="chev">${ICON.chevRight}</i><i data-k="phone">${ICON.phoneL}</i><i data-k="nav">${ICON.nav}</i><i data-k="heart">${ICON.heart}</i>`}></template>
+  <template data-icons set:html={`<i data-k="check">${ICON.check}</i><i data-k="close">${ICON.close}</i><i data-k="route">${ICON.route}</i><i data-k="share">${ICON.share}</i><i data-k="chev">${ICON.chevRight}</i><i data-k="phone">${ICON.phoneL}</i><i data-k="nav">${ICON.nav}</i><i data-k="heart">${ICON.heart}</i>`}></template>
 </div>
 
 <script>
@@ -307,7 +288,6 @@ const TABS = [
     // ---------- 목록 ----------
     const lcount = $('[data-lcount]'), lempty = $('[data-lempty]');
     const lsMin = $('[data-ls-min]'), lsAvg = $('[data-ls-avg]');
-    const condLbl = $('[data-cond-label]');
     const fillItem = (li: HTMLLIElement, s: ClientStore, low: boolean) => {
       const e = E(s);
       const t = li.querySelector<HTMLElement>('[data-t]')!;
@@ -340,7 +320,6 @@ const TABS = [
       const vals = fl.map(val).filter((x) => x !== Infinity);
       lsMin.textContent = vals.length ? won(Math.min(...vals)) : '–';
       lsAvg.textContent = vals.length ? won(Math.round(vals.reduce((a, b) => a + b, 0) / vals.length / 100) * 100) : '–';
-      condLbl.textContent = condLabel(st.cond);
     };
 
     // ---------- 매장 카드 ----------
@@ -445,9 +424,13 @@ const TABS = [
       drawSummary();
       drawList();
       drawCards();
-      root.querySelectorAll<HTMLButtonElement>('.dayseg [data-day]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.day === st.cond.day)));
+      const pl = (k: string, t: string, on: boolean) => { const e = root.querySelector(`[data-pl="${k}"]`)!; e.textContent = t; e.parentElement!.classList.toggle('set', on); };
+      pl('day', st.cond.day === 'wd' ? '평일' : '주말', st.cond.day !== DEFAULT_COND.day);
+      pl('h', `${st.cond.h}시간`, st.cond.h !== DEFAULT_COND.h);
+      pl('k', `아이 ${st.cond.k}명`, st.cond.k !== DEFAULT_COND.k);
+      pl('kind', st.kinds.size === 1 ? [...st.kinds][0] : st.kinds.size ? `종류 ${st.kinds.size}` : '종류', st.kinds.size > 0);
       paintSavedBtn();
-      const k = activeCount(); fcount.hidden = !k; fcount.textContent = String(k);
+      const k = activeCount() + (st.cond.g !== DEFAULT_COND.g ? 1 : 0); fcount.hidden = !k; fcount.textContent = String(k);
       fchip.classList.toggle('on', k > 0);
       sortSel.value = st.sort;
       save();
@@ -507,7 +490,7 @@ const TABS = [
     // ---------- 놀거리 드롭다운 ----------
     const dd = $<HTMLButtonElement>('[data-dd]'), ddm = $('[data-ddm]');
     const closeDd = () => { ddm.hidden = true; dd.setAttribute('aria-expanded', 'false'); };
-    dd.addEventListener('click', (e) => { e.stopPropagation(); const open = ddm.hidden; ddm.hidden = !open; dd.setAttribute('aria-expanded', String(open)); });
+    dd.addEventListener('click', (e) => { e.stopPropagation(); closePop(); const open = ddm.hidden; ddm.hidden = !open; dd.setAttribute('aria-expanded', String(open)); });
     document.addEventListener('click', (e) => { if (!ddm.hidden && !(e.target as HTMLElement).closest('.dd')) closeDd(); });
     ddm.querySelectorAll<HTMLButtonElement>('[data-cat]').forEach((b) => b.addEventListener('click', () => {
       ddm.querySelectorAll('[data-cat]').forEach((o) => o.setAttribute('aria-checked', String(o === b)));
@@ -516,12 +499,6 @@ const TABS = [
     }));
     // 드롭다운 위치: 버튼 바로 아래 (가로 스크롤 줄 밖으로 띄우기 위해 fixed)
     dd.addEventListener('click', () => { const r = dd.getBoundingClientRect(); ddm.style.left = r.left + 'px'; ddm.style.top = r.bottom + 'px'; });
-
-    // ---------- 요일 ----------
-    root.querySelectorAll<HTMLButtonElement>('.dayseg [data-day]').forEach((b) => b.addEventListener('click', () => {
-      if (st.cond.day === b.dataset.day) return;
-      st.cond = { ...st.cond, day: b.dataset.day as DayKey }; pinKey = ''; refresh(); drawCards(true);
-    }));
 
     // ---------- 종류 · 시설 시트 ----------
     function resetFilters() { st.f.clear(); st.kinds.clear(); pinKey = ''; refresh(); }
@@ -541,46 +518,71 @@ const TABS = [
     const closeDlg = (d: HTMLElement) => { d.hidden = true; lastFocus?.focus(); };
 
     const fs = $('[data-fs]');
-    const draft = { f: new Set<F>(), kinds: new Set<string>() };
+    const draft = { f: new Set<F>(), kinds: new Set<string>(), c: { ...st.cond } as Cond };
     const applyBtn = $<HTMLButtonElement>('[data-fs-apply]');
     const drawFs = () => {
+      const c = draft.c;
+      fs.querySelector('[data-v="k"]')!.textContent = String(c.k);
+      fs.querySelector('[data-v="g"]')!.textContent = String(c.g);
+      fs.querySelectorAll<HTMLButtonElement>('[data-step]').forEach((b) => {
+        const k = b.dataset.step as 'k' | 'g', d = Number(b.dataset.d);
+        b.disabled = d < 0 ? c[k] <= 1 : c[k] >= (k === 'k' ? 8 : 6);
+      });
+      fs.querySelectorAll<HTMLButtonElement>('[data-ch]').forEach((b) => b.setAttribute('aria-pressed', String(Number(b.dataset.ch) === c.h)));
+      fs.querySelectorAll<HTMLButtonElement>('[data-cd]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.cd === c.day)));
       fs.querySelectorAll<HTMLButtonElement>('[data-fsk]').forEach((b) => b.setAttribute('aria-pressed', String(draft.kinds.has(b.dataset.fsk!))));
       fs.querySelectorAll<HTMLButtonElement>('[data-fsf]').forEach((b) => b.setAttribute('aria-pressed', String(draft.f.has(b.dataset.fsf as F))));
       const k = all.filter((s) => passes(s, draft.f, draft.kinds)).length;
       applyBtn.textContent = k ? `${k}곳 보기` : '결과 없음';
       applyBtn.disabled = !k;
     };
-    $('[data-open-filter]').addEventListener('click', () => { draft.f = new Set(st.f); draft.kinds = new Set(st.kinds); openDlg(fs); drawFs(); });
+    $('[data-open-filter]').addEventListener('click', () => { closePop(); draft.f = new Set(st.f); draft.kinds = new Set(st.kinds); draft.c = { ...st.cond }; openDlg(fs); drawFs(); });
     fs.querySelectorAll('[data-fs-close]').forEach((b) => b.addEventListener('click', () => closeDlg(fs)));
     fs.addEventListener('keydown', (e) => { if ((e as KeyboardEvent).key === 'Escape') closeDlg(fs); });
+    fs.querySelectorAll<HTMLButtonElement>('[data-step]').forEach((b) => b.addEventListener('click', () => { const k = b.dataset.step as 'k' | 'g'; draft.c = { ...draft.c, [k]: draft.c[k] + Number(b.dataset.d) }; drawFs(); }));
+    fs.querySelectorAll<HTMLButtonElement>('[data-ch]').forEach((b) => b.addEventListener('click', () => { draft.c = { ...draft.c, h: Number(b.dataset.ch) }; drawFs(); }));
+    fs.querySelectorAll<HTMLButtonElement>('[data-cd]').forEach((b) => b.addEventListener('click', () => { draft.c = { ...draft.c, day: b.dataset.cd as DayKey }; drawFs(); }));
     fs.querySelectorAll<HTMLButtonElement>('[data-fsk]').forEach((b) => b.addEventListener('click', () => { const k = b.dataset.fsk!; draft.kinds.has(k) ? draft.kinds.delete(k) : draft.kinds.add(k); drawFs(); }));
     fs.querySelectorAll<HTMLButtonElement>('[data-fsf]').forEach((b) => b.addEventListener('click', () => { const k = b.dataset.fsf as F; draft.f.has(k) ? draft.f.delete(k) : draft.f.add(k); drawFs(); }));
-    $('[data-fs-reset]').addEventListener('click', () => { draft.f.clear(); draft.kinds.clear(); drawFs(); });
-    applyBtn.addEventListener('click', () => { st.f = new Set(draft.f); st.kinds = new Set(draft.kinds); pinKey = ''; closeDlg(fs); refresh(); drawCards(true); });
+    $('[data-fs-reset]').addEventListener('click', () => { draft.f.clear(); draft.kinds.clear(); draft.c = { ...DEFAULT_COND }; drawFs(); });
+    applyBtn.addEventListener('click', () => { st.f = new Set(draft.f); st.kinds = new Set(draft.kinds); st.cond = { ...draft.c }; pinKey = ''; closeDlg(fs); refresh(); drawCards(true); });
 
-    // ---------- 비교 조건 시트 ----------
-    const cs = $('[data-cs]');
-    let cd: Cond = { ...st.cond };
-    const drawCs = () => {
-      cs.querySelector('[data-v="k"]')!.textContent = String(cd.k);
-      cs.querySelector('[data-v="g"]')!.textContent = String(cd.g);
-      cs.querySelectorAll<HTMLButtonElement>('[data-step]').forEach((b) => {
-        const k = b.dataset.step as 'k' | 'g', d = Number(b.dataset.d);
-        b.disabled = d < 0 ? cd[k] <= 1 : cd[k] >= (k === 'k' ? 8 : 6);
-      });
-      cs.querySelectorAll<HTMLButtonElement>('[data-ch]').forEach((b) => b.setAttribute('aria-pressed', String(Number(b.dataset.ch) === cd.h)));
-      cs.querySelectorAll<HTMLButtonElement>('[data-cd]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.cd === cd.day)));
-      const cnt = all.filter((s) => comparable(s.fee as any, estimate(s.fee as any, cd))).length;
-      $('[data-cs-apply]').textContent = `${cnt}곳 비교`;
+    // ---------- 바깥 드롭다운 (요일 · 시간 · 아이 · 종류) ----------
+    const popm = $('[data-popm]');
+    let popKey = '';
+    type Opt = { v: string; label: string; on: boolean };
+    const popOpts = (k: string): Opt[] => {
+      const c = st.cond;
+      if (k === 'day') return [['wd', '평일'], ['we', '주말·공휴일']].map(([v, l]) => ({ v, label: l, on: c.day === v }));
+      if (k === 'h') return [1, 2, 3, 4].map((h) => ({ v: String(h), label: `${h}시간`, on: c.h === h }));
+      if (k === 'k') return [1, 2, 3, 4, 5].map((n) => ({ v: String(n), label: `아이 ${n}명`, on: c.k === n }));
+      return [{ v: '', label: '전체', on: !st.kinds.size }, ...['일반', '대형', '체험형', '무인 대관'].map((x) => ({ v: x, label: x, on: st.kinds.size === 1 && st.kinds.has(x) }))];
     };
-    $('[data-open-cond]').addEventListener('click', () => { cd = { ...st.cond }; openDlg(cs); drawCs(); });
-    cs.querySelectorAll('[data-cs-close]').forEach((b) => b.addEventListener('click', () => closeDlg(cs)));
-    cs.addEventListener('keydown', (e) => { if ((e as KeyboardEvent).key === 'Escape') closeDlg(cs); });
-    cs.querySelectorAll<HTMLButtonElement>('[data-step]').forEach((b) => b.addEventListener('click', () => { const k = b.dataset.step as 'k' | 'g'; cd = { ...cd, [k]: cd[k] + Number(b.dataset.d) }; drawCs(); }));
-    cs.querySelectorAll<HTMLButtonElement>('[data-ch]').forEach((b) => b.addEventListener('click', () => { cd = { ...cd, h: Number(b.dataset.ch) }; drawCs(); }));
-    cs.querySelectorAll<HTMLButtonElement>('[data-cd]').forEach((b) => b.addEventListener('click', () => { cd = { ...cd, day: b.dataset.cd as DayKey }; drawCs(); }));
-    $('[data-cs-reset]').addEventListener('click', () => { cd = { ...DEFAULT_COND }; drawCs(); });
-    $('[data-cs-apply]').addEventListener('click', () => { st.cond = { ...cd }; pinKey = ''; closeDlg(cs); refresh(); drawCards(true); });
+    const pickPop = (k: string, v: string) => {
+      if (k === 'day') st.cond = { ...st.cond, day: v as DayKey };
+      else if (k === 'h') st.cond = { ...st.cond, h: Number(v) };
+      else if (k === 'k') st.cond = { ...st.cond, k: Number(v) };
+      else st.kinds = new Set(v ? [v] : []);
+      closePop(); pinKey = ''; refresh(); drawCards(true);
+    };
+    function closePop() { popm.hidden = true; popKey = ''; root.querySelectorAll('[data-pop]').forEach((b) => b.setAttribute('aria-expanded', 'false')); }
+    root.querySelectorAll<HTMLButtonElement>('[data-pop]').forEach((btn) => btn.addEventListener('click', (e) => {
+      e.stopPropagation();
+      const k = btn.dataset.pop!;
+      if (popKey === k) { closePop(); return; }
+      closeDd(); popKey = k;
+      popm.replaceChildren(...popOpts(k).map((o) => {
+        const b = document.createElement('button'); b.type = 'button'; b.setAttribute('role', 'menuitemradio'); b.setAttribute('aria-checked', String(o.on));
+        b.innerHTML = icons.check; b.prepend(o.label);
+        b.addEventListener('click', () => pickPop(k, o.v));
+        return b;
+      }));
+      const r = btn.getBoundingClientRect();
+      popm.style.left = Math.min(r.left, window.innerWidth - 200) + 'px'; popm.style.top = r.bottom + 8 + 'px';
+      popm.hidden = false; btn.setAttribute('aria-expanded', 'true');
+    }));
+    document.addEventListener('click', (e) => { if (!popm.hidden && !(e.target as HTMLElement).closest('[data-popm]')) closePop(); });
+    $('.chips').addEventListener('scroll', closePop, { passive: true });
 
     // ---------- 기타 ----------
     function locate(ask: boolean, ok?: () => void, fail?: () => void) {
@@ -691,8 +693,15 @@ const TABS = [
   .ddm button:disabled { cursor: default; }
   .ddm button:disabled b { color: var(--faint); }
   .vdiv { flex: none; width: 1px; height: 20px; background: var(--line-3); }
-  .cchip { gap: 2px; padding: 0 8px 0 12px; font-weight: 600; }
-  .fchip { gap: 3px; padding: 0 8px 0 12px; }
+  .pchip { gap: 2px; padding: 0 8px 0 12px; }
+  .pchip.set { border-color: var(--ink); font-weight: 700; }
+  .fchip { gap: 4px; padding: 0 12px 0 10px; }
+  .pop { position: fixed; z-index: 3000; min-width: 160px; max-width: 220px; background: var(--bg); border: 1px solid var(--line); border-radius: 12px; box-shadow: 0 6px 20px rgba(0, 0, 0, 0.18); overflow: hidden; padding: 4px 0; }
+  .pop[hidden] { display: none; }
+  .pop :global(button) { width: 100%; display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 44px; padding: 0 14px; border: 0; background: none; font: inherit; font-size: 15px; color: var(--ink); cursor: pointer; text-align: left; }
+  .pop :global(button[aria-checked="true"]) { font-weight: 700; background: var(--surface); }
+  .pop :global(button svg) { visibility: hidden; flex: none; }
+  .pop :global(button[aria-checked="true"] svg) { visibility: visible; }
   .chips::-webkit-scrollbar { display: none; }
   .chips .chip { box-shadow: 0 1px 4px rgba(0, 0, 0, 0.1); }
   .fchip.on { --chip-bg: var(--ink); }
@@ -732,13 +741,13 @@ const TABS = [
 
   /* 목록 패널: 휴대폰에서는 아래 시트. 항상 위 막대 바로 아래부터 바닥까지 크기를 두고,
      접힘(지도 모드)은 아래로 밀어 288px 만 보이게, 펼침(목록 모드)은 제자리. transform 으로 부드럽게 이동 */
-  .panel { position: absolute; left: 0; right: 0; top: var(--top, 150px); bottom: 0; z-index: 1001; background: var(--bg); border-radius: var(--radius-sheet) var(--radius-sheet) 0 0; box-shadow: var(--shadow-sheet); overflow: hidden; overscroll-behavior: contain; cursor: pointer; transform: translateY(calc(100% - 288px)); will-change: transform; }
+  .panel { position: absolute; left: 0; right: 0; top: var(--top, 150px); bottom: 0; z-index: 1001; background: var(--bg); border-radius: var(--radius-sheet) var(--radius-sheet) 0 0; box-shadow: var(--shadow-sheet); overflow-x: hidden; overflow-y: auto; -webkit-overflow-scrolling: touch; overscroll-behavior: contain; touch-action: none; cursor: pointer; transform: translateY(calc(100% - 288px)); }
   .mapp.ready .panel { transition: transform .32s cubic-bezier(.2, .8, .2, 1), border-radius .2s, box-shadow .2s; }
   .mapp.dragging .panel { transition: none; }
   .has-sel .panel { transform: translateY(100%); }
   .grab { padding: 8px 0 4px; }
   .grab span { display: block; width: 36px; height: 4px; border-radius: 2px; background: var(--line-3); margin: 0 auto; }
-  .mapp[data-mode="list"] .panel, .mapp[data-mode="list"].has-sel .panel { transform: none; border-radius: 0; box-shadow: none; overflow-y: auto; cursor: auto; padding-bottom: 96px; }
+  .mapp[data-mode="list"] .panel, .mapp[data-mode="list"].has-sel .panel { transform: none; border-radius: 0; box-shadow: none; touch-action: pan-y; cursor: auto; padding-bottom: 96px; }
   .mapp[data-mode="list"] .grab { visibility: hidden; height: 4px; padding: 0; }
   .otop { transition: background-color .2s; }
   .mapp[data-mode="list"] .otop { background: var(--bg); box-shadow: 0 1px 0 var(--line-2); }
@@ -818,7 +827,7 @@ const TABS = [
     .ddb { box-shadow: none; }
     .topbar { box-shadow: none; }
     .chips .chip, .dayseg { box-shadow: none; }
-    .panel, .has-sel .panel, .mapp[data-mode="list"] .panel { top: var(--top, 150px); bottom: 0; right: auto; width: 400px; height: auto; transform: none; border-radius: 0; box-shadow: none; overflow-y: auto; cursor: auto; border-right: 1px solid var(--line); padding-bottom: 24px; display: block; }
+    .panel, .has-sel .panel, .mapp[data-mode="list"] .panel { top: var(--top, 150px); bottom: 0; right: auto; width: 400px; height: auto; transform: none; border-radius: 0; box-shadow: none; overflow-y: auto; touch-action: auto; cursor: auto; border-right: 1px solid var(--line); padding-bottom: 24px; display: block; }
     .mapp[data-mode="list"] :is(.cards, .mctl) { opacity: 1; pointer-events: auto; }
     .grab, .tomap, .mapp[data-mode="list"] .tomap { display: none; }
     .lstats, .mapp[data-mode="list"] .lstats { display: flex; }

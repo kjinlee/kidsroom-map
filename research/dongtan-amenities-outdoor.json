@@ -1,0 +1,43 @@
+{
+  "_note": "동탄 수유실·기저귀 교환대 + 야외 장소 1차 조사 (2026-12-11). level: official = 기관·한국관광공사·언론 공지, secondary = 맘맘·육아크루 등 2차 정리, conflict = 출처끼리 다름. 공개 전 기관 전화·현장 확인 필요.",
+  "checked": "2026-12-11",
+  "amenities": [
+    {"name": "롯데백화점 동탄점 유아휴게실", "addr": "화성시 동탄역로 160", "floor": "4층(유아휴게실) · 1층(유모차 대여)", "items": ["수유실", "기저귀 교환대", "유모차 대여 1층", "가족화장실"], "dad": null,
+     "level": "secondary", "note": "롯데 공식 편의시설 페이지에는 유모차 대여(1F, 031-8036-2700)만 표기. 4층 유아휴게실은 맘맘·블로그 기준",
+     "src": ["https://www.lotteshopping.com/store/convenience?cstrCd=0399", "https://mom-mom.net/travel/places/64dc1f59067b0031e512c4a4"]},
+    {"name": "화성동탄중앙도서관 유아자료실", "addr": "화성시 노작로 134", "floor": "2층 유아자료실 안", "items": ["수유실", "기저귀 교환대", "장난감도서관 같은 층"], "dad": null,
+     "hours": "평일 09:00–22:00 · 주말 09:00–18:00(유아자료실)", "level": "secondary", "note": "육아크루가 기관 누리집 기준 2026-11-08 확인이라고 밝힘. 주소 노작로 134 / 동탄중앙로 120 표기가 섞여 있어 확인 필요",
+     "src": ["https://www.yugacrew.com/crewletter/dongtan-baby-friendly-places"]},
+    {"name": "동탄여울공원 화장실 건물", "addr": "화성시 동부대로 1063-2", "floor": "공원 화장실 건물", "items": ["수유실"], "dad": null,
+     "level": "conflict", "note": "육아크루는 화장실 건물 수유실 있음, 맘맘은 수유실 없음으로 표기. 화성시 동부공원관리과 확인 필요",
+     "src": ["https://www.yugacrew.com/crewletter/dongtan-baby-friendly-places", "https://mom-mom.net/travel/places/6412b866085915b93f5d6efe"]},
+    {"name": "스타필드마켓 동탄점(이마트)", "addr": "화성시 동탄중앙로 376", "floor": "미확인", "items": ["수유실", "기저귀 교환대", "아기의자"], "dad": null,
+     "hours": "10:00–23:00", "level": "secondary", "src": ["https://mom-mom.net/travel/places/689092a8372c73dabc965bbb"]},
+    {"name": "반석산에코스쿨 탄탄기후놀이터", "addr": "화성시 노작로 158", "floor": "미확인", "items": ["수유실", "기저귀 교환대"], "dad": null,
+     "hours": "화–일 10:00–18:00 · 월 휴무", "level": "secondary", "src": ["https://mom-mom.net/en/travel/places/69b2600cc9d127790b69ba84"]},
+    {"name": "동탄호수공원 유아숲체험원 화장실", "addr": "동탄호수공원 내", "floor": "장애인 화장실 안", "items": ["기저귀 교환대"], "dad": "장애인 화장실이라 남녀 모두 이용 가능 추정",
+     "level": "secondary", "note": "수유실 없음", "src": ["https://mom-mom.net/travel/places/637356cd5a24c706c9168e05"]}
+  ],
+  "amenities_todo": ["동탄역(SRT·GTX) 수유실", "메타폴리스몰", "홈플러스 동탄점", "행정복지센터(동탄1~9동)", "다원이음터 등 이음터 도서관", "남자 화장실 기저귀 교환대 여부 전부"],
+  "outdoor": [
+    {"name": "동탄호수공원", "addr": "화성시 동탄순환대로 69", "kind": "공원", "fee": "무료",
+     "facilities": ["물놀이장·바닥분수(여름)", "모래놀이터(어울림센터 근처, 새단장)", "유아숲체험원", "잔디밭·피크닉장"], "hours": "상시 개방 · 루나쇼 등 일부 시설 월·화 점검",
+     "parking": "어울림센터 주차장 평일 2시간 30분 무료", "contact": "화성시 공원관리과 031-5189-6232", "level": "official",
+     "src": ["https://www.ktriptips.com/kor/tourspot/2654624", "https://english.visitkorea.or.kr/svc/whereToGo/locIntrdn/rgnContentsView.do?vcontsId=60124"]},
+    {"name": "동탄여울공원 · 워터리본", "addr": "화성시 동부대로 1063-2", "kind": "공원 · 물놀이", "fee": "무료",
+     "facilities": ["워터리본(수로형 물놀이, 5–9월)", "음악분수", "잔디광장", "유아 놀이터"], "season": "워터리본 5·6·9월 12:00–17:45, 7·8월 12:00–20:45 (45분 운영·15분 휴식, 2026년 기준)",
+     "contact": "화성시 동부공원관리과", "level": "official", "src": ["https://www.kgnews.co.kr/mobile/article.html?no=900177"]},
+    {"name": "동탄 패밀리풀", "addr": "화성시 석우동 654 일원(동탄1신도시 문화공원 1호)", "kind": "물놀이", "fee": "무료(시범운영 기준)",
+     "facilities": ["아쿠아풀", "유아풀", "플로팅리버풀", "음악분수", "탈의실·샤워실"], "season": "여름 한정 · 네이버 예약 · 월요일 휴장 · 2026년 6월 27일 개장 보도",
+     "level": "official", "note": "2025년 첫 운영(7/19–8/31). 2026년 운영 시간·요금은 공식 공지로 재확인 필요",
+     "src": ["https://www.wikitree.co.kr/articles/1066070", "https://kpinews.kr/newsView/1065603203523455"]},
+    {"name": "동탄센트럴파크", "addr": "화성시 동탄공원로2길 22", "kind": "공원", "fee": "무료",
+     "facilities": ["어린이 놀이터", "잔디광장", "물놀이 공간·음악분수(여름)", "화장실"], "hours": "상시 개방", "parking": "1시간 무료 · 1–3시간 1,000원",
+     "contact": "화성시 동부공원관리과 031-5189-6959", "level": "official", "src": ["https://www.ktriptips.com/kor/tourspot/2902731"]},
+    {"name": "노작호수공원", "addr": "미확인", "kind": "공원", "fee": "무료", "facilities": ["음악분수", "물놀이장"], "hours": "상시 개방", "level": "secondary",
+     "src": ["https://www.yugacrew.com/crewletter/dongtan-places-to-visit"]},
+    {"name": "반석산에코스쿨", "addr": "화성시 노작로 158", "kind": "생태 체험(실내+야외)", "fee": "무료", "facilities": ["생태탐사관", "에코놀이공간(야외)", "탄탄기후놀이터(1–7세)"],
+     "hours": "10:00–18:00 · 예약", "level": "secondary", "src": ["https://xn--ok0b236bp0a.com/place/15427"]}
+  ],
+  "outdoor_todo": ["공공데이터: 전국도시공원정보표준데이터(화성시) · 어린이놀이시설(행안부)", "화성시 물놀이형 어린이 놀이시설 24곳 목록(화성시 공지)", "동탄 숲체험원·유아숲"]
+}

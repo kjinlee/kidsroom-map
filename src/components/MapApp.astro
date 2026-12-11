@@ -72,21 +72,11 @@ const TABS = [
   <aside class="panel" data-panel aria-label={`${areaName} 키즈카페 목록`}>
     <div class="grab" data-grab aria-hidden="true"><span></span></div>
     <div class="lhead">
-      <div class="lt"><slot name="intro" /><span class="lcount num" data-lcount>{stores.length}</span></div>
-      <label class="sort"><span class="sr">정렬</span>
-        <select data-sort>
-          <option value="price">총액 낮은 순</option>
-          <option value="near">가까운순</option>
-          <option value="name">이름순</option>
-        </select>
-      </label>
+      <div class="lt"><span class="sr"><slot name="intro" /></span><b class="num"><span data-lcount>{stores.length}</span>곳</b></div>
+      <button type="button" class="sortb" data-pop="sort" aria-haspopup="menu" aria-label="정렬"><span data-pl="sort">가격순</span><Fragment set:html={ICON.chevDown} /></button>
     </div>
-    <p class="lsub num" data-sum>아이 1 · 보호자 1 · 2시간 · 평일</p>
+    <p class="lsub" data-sum></p>
     <div class="lact" data-sum-act></div>
-    <div class="lstats num" data-lstats>
-      <div><small>최저</small><b data-ls-min>{minV != null ? `${num(minV)}원` : '–'}</b></div>
-      <div><small>평균</small><b data-ls-avg>{st.avg ? `${num(st.avg)}원` : '–'}</b></div>
-    </div>
     <ol class="list" data-list>
       {sorted.map((s) => <Item s={s} low={s.slug === minId} />)}
     </ol>
@@ -169,7 +159,6 @@ const TABS = [
     const listEl = $<HTMLOListElement>('[data-list]');
     const items = [...listEl.querySelectorAll<HTMLLIElement>('.item')];
     const liOf = new Map(items.map((li) => [li.dataset.id!, li]));
-    const sortSel = $<HTMLSelectElement>('[data-sort]');
     const cardsEl = $('[data-cards]');
     const panel = $('[data-panel]');
     const otop = $('.otop');
@@ -194,7 +183,7 @@ const TABS = [
       const c = JSON.parse(localStorage.getItem('krm-cond') || 'null');
       if (c) st.cond = { ...DEFAULT_COND, ...c };
       const s = JSON.parse(sessionStorage.getItem(SKEY) || 'null');
-      if (s) { Object.assign(st, { mode: s.mode, sort: s.sort === 'near' ? 'price' : s.sort, sel: s.sel, view: s.view, scroll: s.scroll, savedOnly: !!s.savedOnly }); st.f = new Set(s.f); st.kinds = new Set(s.kinds); }
+      if (s) { Object.assign(st, { mode: s.mode, sort: 'price', sel: s.sel, view: s.view, scroll: s.scroll, savedOnly: !!s.savedOnly }); st.f = new Set(s.f); st.kinds = new Set(s.kinds); }
     } catch {}
     let map: MapApi | null = null;
     const save = () => {
@@ -280,31 +269,25 @@ const TABS = [
         sumAct.append(actBtn('필터 초기화', 'btn-primary', resetFilters));
         return;
       }
-      const where = geo.length ? ` · 지도 안 ${vis.length}곳` : '';
-      sum.textContent = condText() + where;
+      sum.textContent = '';
       if (!vis.length && geo.length) sumAct.append(actBtn(areaKey === 'all' ? '전체 보기' : `${areaName} 전체 보기`, '', () => m.fit(geoOf(filtered()), pad())));
     };
 
     // ---------- 목록 ----------
     const lcount = $('[data-lcount]'), lempty = $('[data-lempty]');
-    const lsMin = $('[data-ls-min]'), lsAvg = $('[data-ls-avg]');
     const fillItem = (li: HTMLLIElement, s: ClientStore, low: boolean) => {
       const e = E(s);
       const t = li.querySelector<HTMLElement>('[data-t]')!;
       const txt = totalText(s);
       t.textContent = txt ?? '요금 미확인';
       if (txt && txt !== '무료') { t.textContent = n(e.t!); const sm = document.createElement('small'); sm.textContent = '원' + (e.hi ? '~' : ''); t.append(sm); }
-      li.querySelector<HTMLElement>('[data-br]')!.textContent = e.br;
-      const fl = li.querySelector<HTMLElement>('[data-flags]')!;
-      const facts = [s.f.park && '무료 주차', s.f.open24 && '24시간', s.f.water && '워터룸'].filter(Boolean) as string[];
-      fl.replaceChildren(...[...e.flags, ...facts].map((x) => { const sp = document.createElement('span'); sp.textContent = x; return sp; }));
-      const badge = li.querySelector<HTMLElement>('.pr .low'); if (badge) badge.hidden = !low;
+      const lt = li.querySelector<HTMLElement>('.lowt'); if (lt) lt.hidden = !low;
       li.classList.toggle('is-low', low);
     };
     const drawList = () => {
       const fl = filtered();
       const ok = new Set(fl.map((s) => s.id));
-      const ordered = [...all].sort((a, b) => (st.sort === 'name' ? a.brand.localeCompare(b.brand, 'ko') : st.sort === 'near' ? distOf(a) - distOf(b) || val(a) - val(b) : val(a) - val(b)));
+      const ordered = [...all].sort((a, b) => (st.sort === 'near' ? distOf(a) - distOf(b) || val(a) - val(b) : val(a) - val(b)));
       const low = minIds(fl);
       for (const s of ordered) {
         const li = liOf.get(s.id); if (!li) continue;
@@ -317,9 +300,6 @@ const TABS = [
       }
       lcount.textContent = String(fl.length);
       lempty.hidden = fl.length > 0;
-      const vals = fl.map(val).filter((x) => x !== Infinity);
-      lsMin.textContent = vals.length ? won(Math.min(...vals)) : '–';
-      lsAvg.textContent = vals.length ? won(Math.round(vals.reduce((a, b) => a + b, 0) / vals.length / 100) * 100) : '–';
     };
 
     // ---------- 매장 카드 ----------
@@ -432,7 +412,7 @@ const TABS = [
       paintSavedBtn();
       const k = activeCount() + (st.cond.g !== DEFAULT_COND.g ? 1 : 0); fcount.hidden = !k; fcount.textContent = String(k);
       fchip.classList.toggle('on', k > 0);
-      sortSel.value = st.sort;
+      pl('sort', st.sort === 'near' ? '거리순' : '가격순', false);
       save();
     };
 
@@ -505,13 +485,6 @@ const TABS = [
     root.querySelectorAll<HTMLButtonElement>('[data-reset]').forEach((b) => b.addEventListener('click', resetFilters));
     $('[data-saved-only]').addEventListener('click', () => { st.savedOnly = !st.savedOnly; pinKey = ''; refresh(); });
     document.addEventListener('krm:saved', () => { saved = savedIds(); paintSavedBtn(); if (st.savedOnly) { pinKey = ''; refresh(); } });
-    sortSel.addEventListener('change', () => {
-      if (sortSel.value === 'near' && !me) {
-        locate(true, () => { st.sort = 'near'; refresh(); }, () => { st.sort = 'price'; sortSel.value = 'price'; sum.textContent = '위치 권한 없음 · 총액순 유지'; });
-        return;
-      }
-      st.sort = sortSel.value; refresh();
-    });
 
     let lastFocus: HTMLElement | null = null;
     const openDlg = (d: HTMLElement) => { lastFocus = document.activeElement as HTMLElement; d.hidden = false; setTimeout(() => d.querySelector<HTMLElement>('.fs-head .ib')?.focus(), 30); };
@@ -556,9 +529,15 @@ const TABS = [
       if (k === 'day') return [['wd', '평일'], ['we', '주말·공휴일']].map(([v, l]) => ({ v, label: l, on: c.day === v }));
       if (k === 'h') return [1, 2, 3, 4].map((h) => ({ v: String(h), label: `${h}시간`, on: c.h === h }));
       if (k === 'k') return [1, 2, 3, 4, 5].map((n) => ({ v: String(n), label: `아이 ${n}명`, on: c.k === n }));
+      if (k === 'sort') return [['price', '가격순'], ['near', '거리순']].map(([v, l]) => ({ v, label: l, on: st.sort === v }));
       return [{ v: '', label: '전체', on: !st.kinds.size }, ...['일반', '대형', '체험형', '무인 대관'].map((x) => ({ v: x, label: x, on: st.kinds.size === 1 && st.kinds.has(x) }))];
     };
     const pickPop = (k: string, v: string) => {
+      if (k === 'sort') {
+        closePop();
+        if (v === 'near' && !me) { locate(true, () => { st.sort = 'near'; refresh(); }, () => { sum.textContent = '위치 권한 없음 · 가격순 유지'; }); return; }
+        st.sort = v; refresh(); return;
+      }
       if (k === 'day') st.cond = { ...st.cond, day: v as DayKey };
       else if (k === 'h') st.cond = { ...st.cond, h: Number(v) };
       else if (k === 'k') st.cond = { ...st.cond, k: Number(v) };
@@ -578,7 +557,7 @@ const TABS = [
         return b;
       }));
       const r = btn.getBoundingClientRect();
-      popm.style.left = Math.min(r.left, window.innerWidth - 200) + 'px'; popm.style.top = r.bottom + 8 + 'px';
+      popm.style.left = Math.max(8, Math.min(r.left, window.innerWidth - 168)) + 'px'; popm.style.top = r.bottom + 6 + 'px';
       popm.hidden = false; btn.setAttribute('aria-expanded', 'true');
     }));
     document.addEventListener('click', (e) => { if (!popm.hidden && !(e.target as HTMLElement).closest('[data-popm]')) closePop(); });
@@ -758,21 +737,15 @@ const TABS = [
   .mapp[data-mode="list"] .chips .chip { box-shadow: none; }
   .mapp[data-mode="list"] :is(.cards, .mctl) { opacity: 0; pointer-events: none; }
   .mctl { transition: opacity .2s, bottom .25s; }
-  .lhead { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 8px 12px 0 20px; }
-  .lt { min-width: 0; display: flex; align-items: baseline; gap: 6px; }
-  .lt :global(h1) { font-size: 18px; font-weight: 700; margin: 0; line-height: 26px; letter-spacing: -0.02em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  .lcount { font-size: 18px; font-weight: 700; color: var(--faint); }
-  .sort select { font: inherit; font-size: 14px; min-height: 40px; padding: 0 8px; border: 0; background: none; color: var(--ink-3); cursor: pointer; }
+  .lhead { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 6px 12px 4px 20px; }
+  .lt b { font-size: 15px; font-weight: 700; }
+  .sortb { display: inline-flex; align-items: center; gap: 2px; height: 36px; padding: 0 8px; border: 0; background: none; font: inherit; font-size: 14px; font-weight: 600; color: var(--ink-3); cursor: pointer; }
   .lsub { font-size: 13px; color: var(--sub); margin: 0; padding: 0 20px 4px; }
+  .lsub:empty { display: none; }
   .lact { display: flex; gap: 8px; padding: 0 20px; }
   .lact:not(:empty) { padding-bottom: 12px; padding-top: 8px; }
   .lact :global(.btn) { min-height: 40px; font-size: 14px; }
-  .lstats { display: none; gap: 8px; padding: 8px 20px 16px; border-bottom: 8px solid var(--neutral); }
-  .lstats > div { flex: 1; background: var(--surface); border-radius: 10px; padding: 10px 12px; }
-  .lstats small { display: block; font-size: 12px; color: var(--sub); }
-  .lstats b { font-size: 16px; font-weight: 700; }
   .mapp[data-mode="list"] .lstats { display: flex; }
-  .mapp[data-mode="list"] .lsub { display: none; }
   .list { list-style: none; margin: 0; padding: 0; }
   .lempty { padding: 28px 20px; text-align: center; color: var(--sub); }
   .lempty[hidden] { display: none; }
@@ -831,8 +804,7 @@ const TABS = [
     .panel, .has-sel .panel, .mapp[data-mode="list"] .panel { top: var(--top, 150px); bottom: 0; right: auto; width: 400px; height: auto; transform: none; border-radius: 0; box-shadow: none; overflow-y: auto; touch-action: auto; cursor: auto; border-right: 1px solid var(--line); padding-bottom: 24px; display: block; }
     .mapp[data-mode="list"] :is(.cards, .mctl) { opacity: 1; pointer-events: auto; }
     .grab, .tomap, .mapp[data-mode="list"] .tomap { display: none; }
-    .lstats, .mapp[data-mode="list"] .lstats { display: flex; }
-    .mapp[data-mode="map"] .lempty:not([hidden]) { display: block; }
+      .mapp[data-mode="map"] .lempty:not([hidden]) { display: block; }
     .mctl, .has-sel .mctl { bottom: 96px; right: 16px; }
     .cards { left: 416px; right: auto; bottom: 16px; width: 380px; }
     .cards :global(.card) { border-radius: var(--radius-l); box-shadow: 0 4px 20px rgba(0, 0, 0, 0.16); padding-bottom: 20px; }

@@ -4,31 +4,23 @@
 // 총액·내역·칩·최저·순서는 조건(아이·보호자·시간·요일)에 따라 브라우저 스크립트가 다시 채웁니다.
 // 서버 기본값(아이 1 · 보호자 1 · 2시간 · 평일)은 검색엔진과 스크립트가 꺼진 환경용.
 import { link } from '../lib/paths';
-import { ICON } from '../lib/icons';
 import { type Store, est, place } from '../lib/data';
 interface Props { s: Store; low?: boolean }
 const { s, low = false } = Astro.props;
 const e = est(s);
 const hoursLabel = s.open24 ? '24시간 영업' : s.hoursShort;
-const photos = s.photos ?? [];
-const facts = [s.parkingFree && '무료 주차', s.open24 && '24시간', s.water && '워터룸'].filter(Boolean) as string[];
 ---
-<li class="item" data-id={s.slug} data-kind={s.kind} data-name={s.brand} data-geo={s.lat != null ? '1' : ''} data-lat={s.lat ?? ''} data-lng={s.lng ?? ''}>
+<li class="item" class:list={{ 'is-low': low }} data-id={s.slug} data-kind={s.kind} data-name={s.brand} data-geo={s.lat != null ? '1' : ''} data-lat={s.lat ?? ''} data-lng={s.lng ?? ''}>
   <a class="main" href={link(`/${s.area}/${s.slug}/`)}>
-    <span class="nm"><strong>{s.brand}</strong>{s.branch && <span class="br">{s.branch}</span>}<span class="kind">{s.kind}</span></span>
-    <span class="pr num"><b data-t>{e.t == null ? '요금 미확인' : s.fee?.model === 'free' ? '무료' : <>{e.t.toLocaleString('ko-KR')}<small>원{e.hi ? '~' : ''}</small></>}</b><span class="low" hidden={!low}>최저</span></span>
-    <span class="bd num" data-br>{e.br}</span>
-    <span class="flags" data-flags>{[...e.flags, ...facts].map((f) => <span>{f}</span>)}</span>
-    <span class="loc"><b class="num" data-dist hidden></b><span>{place(s)}</span>{hoursLabel && <span class="hr" data-hours={s.hoursShort} data-open24={s.open24 ? '1' : ''}>{hoursLabel}</span>}</span>
+    <span class="l">
+      <span class="nm"><strong>{s.brand}</strong><span class="kind">{s.kind}</span></span>
+      <span class="loc num"><b data-dist hidden></b><span>{place(s)}</span>{hoursLabel && <span class="hr" data-hours={s.hoursShort} data-open24={s.open24 ? '1' : ''}>{hoursLabel}</span>}</span>
+    </span>
+    <span class="r num">
+      <b data-t>{e.t == null ? '요금 미확인' : s.fee?.model === 'free' ? '무료' : <>{e.t.toLocaleString('ko-KR')}<small>원{e.hi ? '~' : ''}</small></>}</b>
+      <span class="lowt" hidden={!low}>최저</span>
+    </span>
   </a>
-  {photos.length > 0 && (
-    <div class="photos">{photos.slice(0, 6).map((ph) => <img src={ph.src} alt={ph.alt} loading="lazy" decoding="async" width="104" height="104" />)}</div>
-  )}
-  <button type="button" class="heart" data-save={s.slug} aria-pressed="false" aria-label="저장"><Fragment set:html={ICON.heart} /></button>
-  <div class="acts">
-    {s.phone && <a class="act" href={`tel:${s.phone}`}><Fragment set:html={ICON.phoneL} />전화</a>}
-    {(s.address || s.lat != null) && <button type="button" class="act go" data-route data-name={s.name} data-lat={s.lat ?? ''} data-lng={s.lng ?? ''} data-addr={s.address}><Fragment set:html={ICON.nav} />길찾기</button>}
-  </div>
 </li>
 
 <script>
@@ -38,33 +30,23 @@ const facts = [s.parkingFree && '무료 주차', s.open24 && '24시간', s.water
 </script>
 
 <style>
-  .item { position: relative; border-bottom: 1px solid var(--line-2); padding: 16px 20px 14px; }
-  .item.sel { background: var(--surface); }
-  .main { display: flex; flex-direction: column; text-decoration: none; color: var(--ink); padding-right: 36px; }
-  .nm { display: flex; align-items: center; gap: 6px; white-space: nowrap; overflow: hidden; }
-  .nm strong { font-size: 17px; font-weight: 700; line-height: 24px; overflow: hidden; text-overflow: ellipsis; }
-  .nm .br { font-size: 14px; color: var(--faint); flex: none; }
-  .kind { flex: none; font-size: 12px; font-weight: 600; line-height: 18px; color: var(--ink-3); background: var(--neutral); padding: 1px 6px; border-radius: 4px; }
-  .pr { display: flex; align-items: center; gap: 6px; margin-top: 4px; }
-  .pr b { font-size: 19px; font-weight: 800; line-height: 26px; }
-  .pr b :global(small) { font-size: 14px; font-weight: 700; }
-  .item.is-low .pr b { color: var(--low-ink); }
-  .bd { font-size: 13px; color: var(--sub); line-height: 19px; }
-  .flags { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 6px; }
-  .flags:empty { display: none; }
-  .flags :global(span) { font-size: 12px; line-height: 18px; color: var(--sub); border: 1px solid var(--line); padding: 0 6px; border-radius: 4px; }
-  .loc { display: flex; align-items: center; margin-top: 6px; font-size: 13px; line-height: 19px; color: var(--sub); white-space: nowrap; overflow: hidden; }
-  .loc > * + *::before { content: "·"; color: var(--line-3); margin: 0 5px; }
+  /* 목록 한 줄 (시안 v17 A): 왼쪽 이름·종류 / 거리·위치·영업, 오른쪽 가격. 구분선 없이 여백으로 */
+  .item { position: relative; }
+  .main { display: flex; align-items: center; gap: 12px; padding: 14px 20px; text-decoration: none; color: var(--ink); }
+  .item.sel .main { background: var(--surface); }
+  .l { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+  .nm { display: flex; align-items: baseline; gap: 6px; white-space: nowrap; overflow: hidden; }
+  .nm strong { font-size: 16px; font-weight: 700; line-height: 22px; overflow: hidden; text-overflow: ellipsis; }
+  .kind { flex: none; font-size: 13px; color: var(--faint); }
+  .loc { display: flex; align-items: center; margin-top: 3px; font-size: 13px; line-height: 18px; color: var(--sub); white-space: nowrap; overflow: hidden; }
+  .loc > * + *::before { content: "·"; margin: 0 4px; }
   .loc [hidden] + *::before { content: none; }
-  .loc b { font-weight: 600; color: var(--ink-2); }
-  .photos { display: flex; gap: 6px; overflow-x: auto; margin: 12px -20px 0; padding: 0 20px; scrollbar-width: none; }
-  .photos img { flex: none; width: 104px; height: 104px; border-radius: var(--radius); object-fit: cover; background: var(--neutral); }
-  .heart { position: absolute; top: 8px; right: 10px; width: 44px; height: 44px; display: grid; place-items: center; border: 0; background: none; color: var(--faint); cursor: pointer; }
-  .heart[aria-pressed="true"] { color: var(--low); }
-  .heart[aria-pressed="true"] :global(path) { fill: currentColor; }
-  .acts { display: flex; justify-content: flex-end; gap: 6px; margin-top: 10px; }
-  .acts:empty { display: none; }
-  .act { display: inline-flex; align-items: center; gap: 4px; height: 34px; padding: 0 12px; border-radius: 17px; border: 0; background: var(--neutral); color: var(--ink-2); font-size: 13px; font-weight: 600; text-decoration: none; cursor: pointer; }
-  .act.go { background: var(--primary); color: var(--on-primary); }
+  .loc b { font-weight: 400; }
+  .r { flex: none; display: flex; flex-direction: column; align-items: flex-end; }
+  .r b { font-size: 17px; font-weight: 800; line-height: 24px; }
+  .r b :global(small) { font-size: 13px; font-weight: 700; }
+  .is-low .r b { color: var(--low-ink); }
+  .lowt { font-size: 12px; font-weight: 700; line-height: 16px; color: var(--low-ink); }
+  .lowt[hidden] { display: none; }
   .main:hover .nm strong { text-decoration: underline; }
 </style>

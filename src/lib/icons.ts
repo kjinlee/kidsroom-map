@@ -34,6 +34,9 @@ export const ICON = {
   phoneL: s(18, '<path d="M4.6 2.5h2.6l1.2 3.4-1.8 1.2a9 9 0 0 0 4.3 4.3l1.2-1.8 3.4 1.2v2.6c0 .9-.7 1.6-1.6 1.6A12.5 12.5 0 0 1 3 4.1c0-.9.7-1.6 1.6-1.6z" stroke="currentColor" stroke-width="1.5" fill="none" stroke-linejoin="round"/>'),
   heart: s(22, '<path d="M11 19s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 18 9c0 5.6-7 10-7 10z" stroke="currentColor" stroke-width="1.7" fill="none" stroke-linejoin="round"/>'),
   nav: s(16, '<path d="M2.5 7.5l11-4.8-4.8 11-1.4-4.8z" stroke="currentColor" stroke-width="1.6" fill="none" stroke-linejoin="round"/>'),
+  home: s(24, '<path d="M4 10.5L12 4l8 6.5V20h-5.5v-5.5h-5V20H4z" stroke="currentColor" stroke-width="1.8" fill="none" stroke-linejoin="round"/>'),
+  mapT: s(24, '<path d="M3 6.5l5.5-2 7 2 5.5-2v13l-5.5 2-7-2-5.5 2z M8.5 4.5v13 M15.5 6.5v13" stroke="currentColor" stroke-width="1.8" fill="none" stroke-linejoin="round"/>'),
+  user: s(24, '<circle cx="12" cy="8.5" r="3.8" stroke="currentColor" stroke-width="1.8" fill="none"/><path d="M4.5 20c.6-3.6 3.6-5.6 7.5-5.6s6.9 2 7.5 5.6" stroke="currentColor" stroke-width="1.8" fill="none" stroke-linecap="round"/>'),
   info: s(18, '<circle cx="9" cy="9" r="6.5" stroke="currentColor" stroke-width="1.5" fill="none"/><path d="M9 8.2v4M9 5.8v.1" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/>'),
 };
 

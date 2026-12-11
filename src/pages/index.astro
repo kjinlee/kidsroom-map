@@ -1,51 +1,119 @@
 ---
+// 홈 (시안 v14 B): 메뉴 4개 · 키즈카페 가격 · 종류별 최저
 import { link } from '../lib/paths';
 import Base from '../layouts/Base.astro';
-import MapApp from '../components/MapApp.astro';
-import { areas, stores, storesIn, areaStats, won, ym } from '../lib/data';
+import SearchOverlay from '../components/SearchOverlay.astro';
+import TabBar from '../components/TabBar.astro';
+import { ICON, LOGO } from '../lib/icons';
+import { areas, storesIn, areaStats, est, won, ym, KINDS } from '../lib/data';
 import { SITE } from '../config';
 
-const cards = areas.map((a) => ({ a, st: areaStats(storesIn(a.slug)) }));
-// 첫 화면 지도 중심: 첫 번째 동네
-const first = areas[0];
-const jsonld = [
-  {
-    '@context': 'https://schema.org',
-    '@type': 'WebSite',
-    name: SITE.name,
-    url: new URL(link('/'), Astro.site).href,
-    inLanguage: 'ko-KR',
-    description: SITE.tagline,
-  },
+const area = areas[0];
+const list = storesIn(area.slug);
+const st = areaStats(list);
+const top3 = st.ranked.slice(0, 3);
+const byKind = KINDS.map((k) => ({ k, s: st.ranked.find((x) => x.kind === k) })).filter((x) => x.s);
+const mapUrl = link(`/${area.slug}/`);
+const P_WON = '<svg width="24" height="24" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7l3 10 3-8h4l3 8 3-10M3 11h18M3 14.5h18" stroke="currentColor" stroke-width="1.8" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+const P_PLAY = '<svg width="24" height="24" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8.5" stroke="currentColor" stroke-width="1.8" fill="none"/><path d="M15.5 8.5l-2 5-5 2 2-5z" stroke="currentColor" stroke-width="1.8" fill="none" stroke-linejoin="round"/></svg>';
+const P_BABY = '<svg width="24" height="24" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 3h6M10 3v3.5a5 5 0 0 0-3 4.6V19a2 2 0 0 0 2 2h6a2 2 0 0 0 2-2v-7.9a5 5 0 0 0-3-4.6V3" stroke="currentColor" stroke-width="1.8" fill="none" stroke-linejoin="round"/><path d="M7 13h10" stroke="currentColor" stroke-width="1.8"/></svg>';
+const P_CHAT = '<svg width="24" height="24" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5.5h16v10H9.5L5 19v-3.5H4z" stroke="currentColor" stroke-width="1.8" fill="none" stroke-linejoin="round"/></svg>';
+const menu = [
+  { label: '키즈카페 가격', href: `${mapUrl}?view=list`, icon: P_WON },
+  { label: '놀거리', href: mapUrl, icon: P_PLAY },
+  { label: '편의시설', href: null, icon: P_BABY },
+  { label: '동네 질문', href: null, icon: P_CHAT },
 ];
+const title = `${SITE.name} · ${area.name} 키즈카페 가격 비교`;
+const description = `${area.name} 키즈카페 ${st.count}곳 요금 비교. 아이 1명 · 보호자 1명 · 2시간 기준 예상 총액${st.cheapest ? ` 최저 ${won(st.cheapest.v)}` : ''}. 일반 · 대형 · 체험형 · 무인 대관.`;
+const jsonld = [{ '@context': 'https://schema.org', '@type': 'WebSite', name: SITE.name, url: new URL(link('/'), Astro.site).href, inLanguage: 'ko-KR', description: SITE.tagline }];
 ---
-<Base title={`${SITE.name} · 키즈카페 가격 비교 지도`} description="동네 키즈카페 요금 비교. 아이 수 · 보호자 수 · 이용 시간 · 평일/주말 기준 예상 총액. 일반 · 대형 · 체험형 · 무인 대관 키즈카페." jsonld={jsonld} app>
-  <MapApp stores={stores} center={first.center} zoom={first.zoom} mapLabel="키즈카페 가격 지도" area={null}>
-    <h1 slot="intro">키즈카페 가격 지도</h1>
+<Base title={title} description={description} jsonld={jsonld} app>
+  <div class="home">
+    <header class="hd">
+      <a class="brand" href={link('/')}><Fragment set:html={LOGO(26)} /><span>{SITE.name}</span></a>
+      <span class="area">{area.name}</span>
+      <button type="button" class="ib" data-open-search aria-label="검색"><Fragment set:html={ICON.search} /></button>
+    </header>
 
-    <section class="how">
-      <h2>동네별 보기</h2>
-      <ul class="areas">
-        {cards.map(({ a, st }) => (
-          <li><a href={link(`/${a.slug}/`)}>{a.name} 키즈카페</a> · {st.count}곳{st.cheapest ? ` · 2시간 ${won(st.cheapest.v)}부터` : ''}</li>
+    <h1 class="sr">{area.name} 키즈카페 가격 비교</h1>
+
+    <nav class="menu" aria-label="바로가기">
+      {menu.map((m) => m.href ? (
+        <a href={m.href}><span class="ic"><Fragment set:html={m.icon} /></span>{m.label}</a>
+      ) : (
+        <span class="off" aria-disabled="true"><span class="ic"><Fragment set:html={m.icon} /></span>{m.label}<small>준비 중</small></span>
+      ))}
+    </nav>
+
+    <section class="sec">
+      <div class="sh"><h2>{area.name} 키즈카페 가격</h2><a href={`${mapUrl}?view=list`}>{st.count}곳<Fragment set:html={ICON.chevRight} /></a></div>
+      <div class="box">
+        <p class="cond">아이 1 · 보호자 1 · 2시간 · 평일</p>
+        <ol class="rank num">
+          {top3.map((s, i) => (
+            <li class:list={{ low: i === 0 || est(s).t === est(top3[0]).t }}>
+              <a href={link(`/${area.slug}/${s.slug}/`)}><b class="n">{i + 1}</b><span class="nm">{s.brand}<small>{s.kind}</small></span><b class="p">{won(est(s).t!)}</b></a>
+            </li>
+          ))}
+        </ol>
+        <a class="btn wide" href={`${mapUrl}?view=list`}>전체 비교</a>
+      </div>
+    </section>
+
+    <section class="sec">
+      <div class="sh"><h2>종류별 최저</h2></div>
+      <ul class="kinds num">
+        {byKind.map(({ k, s }) => (
+          <li><a href={`${mapUrl}?view=list&kind=${encodeURIComponent(k)}`}><span class="k">{k}</span><span class="nm">{s!.brand}</span><b>{won(est(s!).t!)}{est(s!).hi ? '~' : ''}</b><Fragment set:html={ICON.chevRight} /></a></li>
         ))}
-        <li><a href={link('/contact/')}>동네 추가 요청</a></li>
-      </ul>
-      <h2>비교 기준</h2>
-      <ul>
-        <li>아이 1명 · 보호자 1명 · 2시간 · 평일 기본, 조건 변경 가능</li>
-        <li>일반 키즈카페: 아이 시간 요금 + 보호자 입장료</li>
-        <li>시간권 · 종일권: 이용권 금액 그대로</li>
-        <li>무인 대관: 방 단위 시간 요금, 인원 무관</li>
-        <li>음료 · 양말 · 주차 · 할인가 제외</li>
-        <li>{cards.map(({ a, st }) => `${a.name} ${ym(st.lastChecked)} 확인`).join(' · ')}</li>
       </ul>
     </section>
-  </MapApp>
+
+    <footer class="ft">
+      <p>{ym(st.lastChecked)} 확인 · 매장 공개 요금 · 방문 전 매장 확인</p>
+      <nav><a href={link('/about/')}>소개</a><a href={link('/contact/')}>문의 · 정보 수정</a><a href={link('/privacy/')}>개인정보처리방침</a></nav>
+    </footer>
+  </div>
+  <SearchOverlay />
+  <TabBar active="home" />
 </Base>
 
 <style>
-  .how h2 { font-size: 16px; margin: 16px 0 6px; color: var(--ink); }
-  .how p { margin: 0; }
-  .areas { padding-left: 20px; margin: 0; }
+  .home { max-width: 560px; margin: 0 auto; padding-bottom: calc(var(--tb, 0px) + 24px); }
+  .hd { position: sticky; top: 0; z-index: 10; display: flex; align-items: center; gap: 8px; height: 56px; padding: env(safe-area-inset-top) 6px 0 14px; box-sizing: content-box; background: var(--bg); }
+  .brand { display: flex; align-items: center; gap: 6px; text-decoration: none; color: var(--ink); font-size: 16px; font-weight: 800; letter-spacing: -0.03em; }
+  .area { margin-left: auto; font-size: 14px; font-weight: 600; color: var(--ink-3); }
+  .ib { width: 44px; height: 44px; display: grid; place-items: center; border: 0; background: none; color: var(--ink); cursor: pointer; }
+  .menu { display: flex; padding: 12px 8px 4px; }
+  .menu > * { flex: 1; display: flex; flex-direction: column; align-items: center; gap: 6px; font-size: 13px; font-weight: 600; color: var(--ink-2); text-decoration: none; }
+  .ic { width: 52px; height: 52px; border-radius: 16px; background: var(--neutral); display: grid; place-items: center; color: var(--ink-2); }
+  .off { color: var(--faint); }
+  .off .ic { color: var(--line-3); }
+  .off small { font-size: 11px; font-weight: 500; margin-top: -4px; }
+  .sec { padding: 28px 16px 0; }
+  .sh { display: flex; align-items: baseline; justify-content: space-between; padding: 0 4px 10px; }
+  .sh h2 { margin: 0; font-size: 18px; font-weight: 700; }
+  .sh a { display: inline-flex; align-items: center; font-size: 14px; color: var(--sub); text-decoration: none; }
+  .box { border: 1px solid var(--line); border-radius: 12px; padding: 14px 16px 12px; }
+  .cond { margin: 0; font-size: 13px; color: var(--sub); }
+  .rank { list-style: none; margin: 4px 0 8px; padding: 0; }
+  .rank a { display: flex; align-items: center; gap: 10px; height: 48px; text-decoration: none; color: var(--ink); }
+  .rank li + li a { border-top: 1px solid var(--line-2); }
+  .rank .n { width: 16px; font-size: 14px; color: var(--faint); }
+  .rank .nm { flex: 1; min-width: 0; display: flex; align-items: baseline; gap: 6px; font-size: 15px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .rank .nm small, .kinds .k { font-size: 13px; font-weight: 400; color: var(--faint); }
+  .rank .p { font-size: 16px; font-weight: 800; }
+  .rank .low .p { color: var(--low-ink); }
+  .wide { width: 100%; min-height: 44px; font-size: 14px; }
+  .kinds { list-style: none; margin: 0; padding: 0; }
+  .kinds a { display: flex; align-items: center; gap: 8px; height: 52px; padding: 0 4px; text-decoration: none; color: var(--ink); }
+  .kinds .k { width: 64px; flex: none; }
+  .kinds .nm { flex: 1; min-width: 0; font-size: 15px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .kinds b { font-size: 15px; font-weight: 700; }
+  .kinds :global(svg) { color: var(--line-3); flex: none; }
+  .ft { padding: 36px 20px 0; font-size: 12px; color: var(--faint); }
+  .ft p { margin: 0 0 8px; }
+  .ft nav { display: flex; gap: 12px; }
+  .ft a { color: var(--sub); text-decoration: none; }
 </style>

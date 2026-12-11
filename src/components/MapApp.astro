@@ -13,6 +13,7 @@ import AdSlot from './AdSlot.astro';
 import SearchOverlay from './SearchOverlay.astro';
 import ThemePicker from './ThemePicker.astro';
 import RouteSheet from './RouteSheet.astro';
+import TabBar from './TabBar.astro';
 
 interface Props { stores: Store[]; center: [number, number]; zoom: number; mapLabel: string; area: Area | null }
 const { stores, center, zoom, mapLabel, area } = Astro.props;
@@ -133,6 +134,7 @@ const TABS = [
   </div>
 
   <SearchOverlay />
+  <TabBar active="map" />
   <RouteSheet />
   <script type="application/json" data-pins is:inline set:html={JSON.stringify(pins)}></script>
   <template data-icons set:html={`<i data-k="check">${ICON.check}</i><i data-k="close">${ICON.close}</i><i data-k="route">${ICON.route}</i><i data-k="share">${ICON.share}</i><i data-k="chev">${ICON.chevRight}</i><i data-k="phone">${ICON.phoneL}</i><i data-k="nav">${ICON.nav}</i><i data-k="heart">${ICON.heart}</i>`}></template>
@@ -616,7 +618,12 @@ const TABS = [
 
     // ---------- 시작 ----------
     root.dataset.mode = st.mode;
-    const qs = new URLSearchParams(location.search).get('s');
+    const qp = new URLSearchParams(location.search);
+    const qs = qp.get('s');
+    // 홈에서 넘어올 때: ?view=list (목록 펼침), ?kind=무인 대관 (종류)
+    if (qp.get('view') === 'list') st.mode = 'list';
+    if (qp.get('kind')) { st.kinds = new Set([qp.get('kind')!]); pinKey = ''; }
+    if ((qp.has('view') || qp.has('kind')) && !qs) history.replaceState(history.state, '', location.pathname);
     if (qs && byId.has(qs)) { st.sel = qs; history.replaceState(history.state, '', location.pathname); }
     if (st.view && !qs) m.setView(st.view); else m.fit(geoOf(filtered()), pad());
     refresh();
@@ -631,7 +638,7 @@ const TABS = [
 </script>
 
 <style>
-  .mapp { position: fixed; inset: 0; overflow: hidden; background: var(--map-bg); }
+  .mapp { position: fixed; inset: 0; bottom: var(--tb, 0px); overflow: hidden; background: var(--map-bg); }
   /* 네이버 지도는 틀에 position: relative 를 직접 넣어서, 위치 방식과 크기를 고정해 둠 */
   .map { position: absolute !important; inset: 0; width: 100%; height: 100%; z-index: 0; background: var(--map-bg); }
 
@@ -758,7 +765,7 @@ const TABS = [
   .pfoot nav { display: flex; flex-wrap: wrap; gap: 0 16px; font-size: 13px; }
   .pfoot nav a { min-height: 36px; display: inline-flex; align-items: center; color: var(--sub); text-decoration: none; }
   .pth { margin-top: 12px; }
-  .tomap { display: none; position: fixed; left: 50%; bottom: max(24px, env(safe-area-inset-bottom)); transform: translateX(-50%); z-index: 1005; height: 40px; padding: 0 16px; border-radius: 20px; border: 0; background: var(--ink); color: #fff; font-size: 14px; font-weight: 600; align-items: center; gap: 6px; box-shadow: 0 2px 8px rgba(0, 0, 0, 0.2); cursor: pointer; }
+  .tomap { display: none; position: fixed; left: 50%; bottom: calc(var(--tb, 0px) + 16px); transform: translateX(-50%); z-index: 1005; height: 40px; padding: 0 16px; border-radius: 20px; border: 0; background: var(--ink); color: #fff; font-size: 14px; font-weight: 600; align-items: center; gap: 6px; box-shadow: 0 2px 8px rgba(0, 0, 0, 0.2); cursor: pointer; }
   .mapp[data-mode="list"] .tomap { display: flex; animation: up .25s ease-out; }
   @keyframes up { from { transform: translate(-50%, 16px); opacity: 0; } }
 

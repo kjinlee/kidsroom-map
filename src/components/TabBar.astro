@@ -1,0 +1,29 @@
+---
+// 하단 메뉴 (휴대폰): 홈 · 지도 · MY. PC(900px 이상)에서는 숨김
+import { link } from '../lib/paths';
+import { ICON } from '../lib/icons';
+import { areas } from '../lib/data';
+interface Props { active: 'home' | 'map' | 'my' }
+const { active } = Astro.props;
+const tabs = [
+  { k: 'home', label: '홈', href: link('/'), icon: ICON.home },
+  { k: 'map', label: '지도', href: link(`/${areas[0].slug}/`), icon: ICON.mapT },
+  { k: 'my', label: 'MY', href: link('/my/'), icon: ICON.user },
+] as const;
+---
+<nav class="tb" aria-label="메뉴">
+  {tabs.map((t) => (
+    <a href={t.href} aria-current={t.k === active ? 'page' : undefined} class:list={{ on: t.k === active }}><Fragment set:html={t.icon} /><span>{t.label}</span></a>
+  ))}
+</nav>
+
+<style is:global>
+  :root { --tb: calc(56px + env(safe-area-inset-bottom)); }
+  @media (min-width: 900px) { :root { --tb: 0px; } }
+</style>
+<style>
+  .tb { position: fixed; left: 0; right: 0; bottom: 0; z-index: 2000; display: flex; height: var(--tb); padding-bottom: env(safe-area-inset-bottom); background: var(--bg); border-top: 1px solid var(--line); }
+  .tb a { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; text-decoration: none; color: var(--faint); font-size: 11px; font-weight: 500; }
+  .tb a.on { color: var(--ink); font-weight: 700; }
+  @media (min-width: 900px) { .tb { display: none; } }
+</style>

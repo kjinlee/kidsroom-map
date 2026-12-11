@@ -4,6 +4,7 @@ import { link } from '../lib/paths';
 import Base from '../layouts/Base.astro';
 import SearchOverlay from '../components/SearchOverlay.astro';
 import TabBar from '../components/TabBar.astro';
+import TodayCard from '../components/TodayCard.astro';
 import { ICON, LOGO } from '../lib/icons';
 import { areas, storesIn, areaStats, est, won, ym, KINDS } from '../lib/data';
 import { SITE } from '../config';
@@ -14,12 +15,13 @@ const st = areaStats(list);
 const top3 = st.ranked.slice(0, 3);
 const byKind = KINDS.map((k) => ({ k, s: st.ranked.find((x) => x.kind === k) })).filter((x) => x.s);
 const mapUrl = link(`/${area.slug}/`);
-const P_WON = '<svg width="24" height="24" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7l3 10 3-8h4l3 8 3-10M3 11h18M3 14.5h18" stroke="currentColor" stroke-width="1.8" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+const _P_WON = '<svg width="24" height="24" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7l3 10 3-8h4l3 8 3-10M3 11h18M3 14.5h18" stroke="currentColor" stroke-width="1.8" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>';
 const P_PLAY = '<svg width="24" height="24" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8.5" stroke="currentColor" stroke-width="1.8" fill="none"/><path d="M15.5 8.5l-2 5-5 2 2-5z" stroke="currentColor" stroke-width="1.8" fill="none" stroke-linejoin="round"/></svg>';
 const P_BABY = '<svg width="24" height="24" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 3h6M10 3v3.5a5 5 0 0 0-3 4.6V19a2 2 0 0 0 2 2h6a2 2 0 0 0 2-2v-7.9a5 5 0 0 0-3-4.6V3" stroke="currentColor" stroke-width="1.8" fill="none" stroke-linejoin="round"/><path d="M7 13h10" stroke="currentColor" stroke-width="1.8"/></svg>';
 const P_CHAT = '<svg width="24" height="24" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5.5h16v10H9.5L5 19v-3.5H4z" stroke="currentColor" stroke-width="1.8" fill="none" stroke-linejoin="round"/></svg>';
+const P_STAR = '<svg width="24" height="24" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3.5l2.5 5.3 5.8.7-4.3 4 1.1 5.8L12 16.5l-5.1 2.8 1.1-5.8-4.3-4 5.8-.7z" stroke="currentColor" stroke-width="1.8" fill="none" stroke-linejoin="round"/></svg>';
 const menu = [
-  { label: '키즈카페 가격', href: `${mapUrl}?view=list`, icon: P_WON },
+  { label: '오늘 추천', href: link('/today/'), icon: P_STAR },
   { label: '놀거리', href: mapUrl, icon: P_PLAY },
   { label: '편의시설', href: null, icon: P_BABY },
   { label: '동네 질문', href: null, icon: P_CHAT },
@@ -36,7 +38,9 @@ const jsonld = [{ '@context': 'https://schema.org', '@type': 'WebSite', name: SI
       <button type="button" class="ib" data-open-search aria-label="검색"><Fragment set:html={ICON.search} /></button>
     </header>
 
-    <h1 class="sr">{area.name} 키즈카페 가격 비교</h1>
+    <h1 class="sr">{area.name} 아이랑 갈 곳 · 키즈카페 가격 비교</h1>
+
+    <TodayCard />
 
     <nav class="menu" aria-label="바로가기">
       {menu.map((m) => m.href ? (
@@ -61,14 +65,6 @@ const jsonld = [{ '@context': 'https://schema.org', '@type': 'WebSite', name: SI
       </div>
     </section>
 
-    <section class="sec">
-      <div class="sh"><h2>종류별 최저</h2></div>
-      <ul class="kinds num">
-        {byKind.map(({ k, s }) => (
-          <li><a href={`${mapUrl}?view=list&kind=${encodeURIComponent(k)}`}><span class="k">{k}</span><span class="nm">{s!.brand}</span><b>{won(est(s!).t!)}{est(s!).hi ? '~' : ''}</b><Fragment set:html={ICON.chevRight} /></a></li>
-        ))}
-      </ul>
-    </section>
 
     <footer class="ft">
       <p>{ym(st.lastChecked)} 확인 · 매장 공개 요금 · 방문 전 매장 확인</p>

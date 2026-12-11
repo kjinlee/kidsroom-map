@@ -1,0 +1,19 @@
+[
+  { "slug": "dongtan-lake-park", "area": "dongtan", "name": "동탄호수공원", "kind": "공원", "indoor": false, "free": true,
+    "info": "모래놀이터 · 유아숲체험원 · 잔디밭", "water": "물놀이장·바닥분수 (여름)", "waterMonths": [6, 7, 8],
+    "checkedAt": "2026-12-11", "src": "https://www.ktriptips.com/kor/tourspot/2654624" },
+  { "slug": "yeoul-park", "area": "dongtan", "name": "동탄여울공원", "kind": "공원", "indoor": false, "free": true,
+    "info": "잔디광장 · 음악분수 · 유아 놀이터", "water": "워터리본 (5–9월)", "waterMonths": [5, 6, 7, 8, 9],
+    "checkedAt": "2026-12-11", "src": "https://www.kgnews.co.kr/mobile/article.html?no=900177" },
+  { "slug": "central-park", "area": "dongtan", "name": "동탄센트럴파크", "kind": "공원", "indoor": false, "free": true,
+    "info": "어린이 놀이터 · 잔디광장 · 주차 1시간 무료", "water": "물놀이 공간 (여름)", "waterMonths": [6, 7, 8],
+    "checkedAt": "2026-12-11", "src": "https://www.ktriptips.com/kor/tourspot/2902731" },
+  { "slug": "family-pool", "area": "dongtan", "name": "동탄 패밀리풀", "kind": "물놀이", "indoor": false, "free": true,
+    "info": "유아풀 · 네이버 예약 · 월 휴장", "onlyMonths": [7, 8], "closed": [1],
+    "checkedAt": "2026-12-11", "src": "https://www.wikitree.co.kr/articles/1066070" },
+  { "slug": "central-library", "area": "dongtan", "name": "동탄중앙도서관 유아자료실", "kind": "도서관", "indoor": true, "free": true,
+    "info": "장난감도서관 · 수유실", "checkedAt": "2026-12-11", "src": "https://www.yugacrew.com/crewletter/dongtan-baby-friendly-places" },
+  { "slug": "banseoksan-eco", "area": "dongtan", "name": "반석산에코스쿨", "kind": "체험", "indoor": true, "free": true,
+    "info": "생태 체험 · 탄탄기후놀이터(1–7세) · 예약", "closed": [1],
+    "checkedAt": "2026-12-11", "src": "https://xn--ok0b236bp0a.com/place/15427" }
+]

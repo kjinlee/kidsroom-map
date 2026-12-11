@@ -1,0 +1,84 @@
+---
+// 오늘 추천 전체: 오늘 · 내일 · 주말, 날씨 기준 실내/야외 묶음
+import { link } from '../lib/paths';
+import Base from '../layouts/Base.astro';
+import TabBar from '../components/TabBar.astro';
+import { ICON } from '../lib/icons';
+import { todayData } from '../lib/todayData';
+import { SITE } from '../config';
+const data = todayData();
+---
+<Base title={`${data.area} 오늘 아이랑 갈 곳 · 날씨별 추천 · ${SITE.name}`} description={`${data.area} 오늘 날씨·미세먼지 기준 아이랑 갈 곳. 비 오는 날 무료 실내, 맑은 날 공원·물놀이, 키즈카페 가격.`} app>
+  <div class="pg">
+    <header class="hd"><a class="ib" href={link('/')} aria-label="홈"><Fragment set:html={ICON.back} /></a><h1>오늘 추천</h1></header>
+    <div class="days" role="tablist" data-days></div>
+    <div class="wx num" data-wx><span class="ic" data-ic></span><div><b data-line>날씨 확인 중</b><small data-sub></small></div></div>
+    <div data-secs></div>
+    <p class="note">날씨 · 미세먼지: Open-Meteo 예보, {data.area} 기준 · 장소 정보 확인일 2026-12-11 · 방문 전 운영 여부 확인</p>
+  </div>
+  <script type="application/json" data-today-json set:html={JSON.stringify(data)}></script>
+  <TabBar active="home" />
+</Base>
+
+<script>
+  import { forecast, verdict, more, ICONS, TONE, DUST, dayName, type Pick } from '../scripts/today';
+  const d = JSON.parse(document.querySelector('[data-today-json]')!.textContent || '{}');
+  const daysEl = document.querySelector('[data-days]')!, secs = document.querySelector('[data-secs]')!, wx = document.querySelector<HTMLElement>('[data-wx]')!;
+  const row = (p: Pick) => {
+    const a = document.createElement('a'); a.className = 'r'; a.href = p.href; if (p.href.startsWith('http')) { a.target = '_blank'; a.rel = 'noopener'; }
+    const l = document.createElement('span'); l.className = 'l';
+    const nm = document.createElement('span'); nm.className = 'nm'; nm.append(p.name); const k = document.createElement('small'); k.textContent = p.kind; nm.append(k);
+    const sub = document.createElement('span'); sub.className = 'sub'; sub.textContent = p.sub;
+    l.append(nm, sub);
+    const pr = document.createElement('b'); pr.className = 'p' + (p.free ? ' free' : ''); pr.textContent = p.price;
+    a.append(l, pr); return a;
+  };
+  const sec = (title: string, items: Pick[]) => {
+    if (!items.length) return null;
+    const s = document.createElement('section'); const h = document.createElement('h2'); h.textContent = title; s.append(h, ...items.map(row)); return s;
+  };
+  forecast(d.lat, d.lng).then((days) => {
+    // 오늘 · 내일 + 다가오는 토 · 일 (최대 4개)
+    const idx = [0, 1]; days.forEach((x, i) => { if (i > 1 && (x.date.getDay() === 6 || x.date.getDay() === 0) && idx.length < 4) idx.push(i); });
+    let cur = 0;
+    const draw = () => {
+      daysEl.replaceChildren(...idx.map((i) => { const b = document.createElement('button'); b.type = 'button'; b.setAttribute('role', 'tab'); b.setAttribute('aria-selected', String(i === cur)); b.textContent = dayName(days[i].date, i); b.onclick = () => { cur = i; draw(); }; return b; }));
+      const t = days[cur], v = verdict(t), [bg, fg] = TONE[v.tone];
+      wx.style.background = bg; wx.style.setProperty('--fg', fg);
+      wx.querySelector('[data-ic]')!.innerHTML = `<svg width="26" height="26" viewBox="0 0 24 24" aria-hidden="true">${ICONS[v.icon]}</svg>`;
+      wx.querySelector('[data-line]')!.textContent = `${v.sky} · ${Math.round(t.tmin)}~${Math.round(t.tmax)}° · ${v.title}`;
+      wx.querySelector('[data-sub]')!.textContent = [`강수 ${t.pop}%`, v.dust >= 0 ? `미세먼지 ${DUST[v.dust]}` : '미세먼지 예보 없음'].join(' · ');
+      const m = more(v, t.date, d.places, d.cafes);
+      const cafeTitle = `키즈카페 · ${m.weekend ? '주말' : '평일'} 2시간`;
+      const list = v.indoor
+        ? [sec('무료 실내', m.freeIndoor), sec(cafeTitle, m.cafes.slice(0, 5)), sec('야외 (날씨 좋아지면)', m.outdoor)]
+        : [sec('야외', m.outdoor), sec('무료 실내', m.freeIndoor), sec(cafeTitle, m.cafes.slice(0, 5))];
+      secs.replaceChildren(...list.filter(Boolean) as HTMLElement[]);
+    };
+    draw();
+  }).catch(() => { wx.querySelector('[data-line]')!.textContent = '날씨 정보 없음'; });
+</script>
+
+<style>
+  .pg { max-width: 560px; margin: 0 auto; padding-bottom: calc(var(--tb, 0px) + 24px); }
+  .hd { display: flex; align-items: center; height: 56px; padding: env(safe-area-inset-top) 4px 0; box-sizing: content-box; }
+  .hd h1 { margin: 0; font-size: 17px; font-weight: 700; }
+  .ib { width: 44px; height: 44px; display: grid; place-items: center; color: var(--ink); }
+  .days { display: flex; gap: 6px; padding: 4px 16px 12px; min-height: 32px; }
+  .days :global(button) { height: 32px; padding: 0 12px; border-radius: 16px; border: 1px solid var(--line); background: var(--bg); font: inherit; font-size: 14px; color: var(--ink-2); cursor: pointer; }
+  .days :global(button[aria-selected="true"]) { background: var(--ink); border-color: var(--ink); color: #fff; font-weight: 700; }
+  .wx { margin: 0 16px; padding: 14px 16px; border-radius: 12px; background: var(--surface); display: flex; align-items: center; gap: 10px; }
+  .wx .ic { color: var(--fg, var(--faint)); display: inline-flex; }
+  .wx b { display: block; font-size: 16px; }
+  .wx small { display: block; font-size: 13px; color: var(--sub); margin-top: 2px; }
+  .pg :global(section) { padding-top: 8px; }
+  .pg :global(h2) { margin: 16px 20px 2px; font-size: 13px; font-weight: 700; color: var(--sub); }
+  .pg :global(.r) { display: flex; align-items: center; gap: 12px; padding: 12px 20px; text-decoration: none; color: var(--ink); }
+  .pg :global(.l) { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+  .pg :global(.nm) { display: flex; align-items: baseline; gap: 6px; font-size: 16px; font-weight: 700; }
+  .pg :global(.nm small) { font-size: 13px; font-weight: 400; color: var(--faint); }
+  .pg :global(.sub) { font-size: 13px; color: var(--sub); margin-top: 3px; }
+  .pg :global(.p) { flex: none; font-size: 16px; font-weight: 800; font-variant-numeric: tabular-nums; }
+  .pg :global(.p.free) { color: var(--low-ink); }
+  .note { padding: 20px; font-size: 12px; color: var(--faint); }
+</style>

@@ -1,0 +1,66 @@
+---
+// 홈 맨 위 "오늘 추천" 카드: 날씨·미세먼지 → 실내/야외 → 3곳
+import { link } from '../lib/paths';
+import { ICON } from '../lib/icons';
+import { todayData } from '../lib/todayData';
+const data = todayData();
+---
+<section class="tc" data-today aria-label="오늘 추천">
+  <script type="application/json" data-today-json set:html={JSON.stringify(data)}></script>
+  <div class="wx num"><span class="ic" data-wx-icon></span><span data-wx-line>날씨 확인 중</span></div>
+  <div class="hd"><h2 data-title>오늘 추천</h2><a href={link('/today/')}>전체<Fragment set:html={ICON.chevRight} /></a></div>
+  <ol class="ls" data-list></ol>
+</section>
+
+<script>
+  import { forecast, verdict, pick, ICONS, TONE, DUST } from '../scripts/today';
+  const el = document.querySelector<HTMLElement>('[data-today]');
+  if (el) {
+    const d = JSON.parse(el.querySelector('[data-today-json]')!.textContent || '{}');
+    const list = el.querySelector('[data-list]')!;
+    const render = (items: ReturnType<typeof pick>) => {
+      list.replaceChildren(...items.map((p) => {
+        const li = document.createElement('li');
+        const a = document.createElement('a'); a.href = p.href; if (p.href.startsWith('http')) { a.target = '_blank'; a.rel = 'noopener'; }
+        a.innerHTML = '<span class="l"><span class="nm"></span><span class="sub"></span></span><b class="p"></b>';
+        a.querySelector('.nm')!.innerHTML = '';
+        const nm = a.querySelector('.nm')!; nm.append(p.name); const k = document.createElement('small'); k.textContent = p.kind; nm.append(k);
+        a.querySelector('.sub')!.textContent = p.sub;
+        const pr = a.querySelector('.p')!; pr.textContent = p.price; if (p.free) pr.classList.add('free');
+        li.append(a); return li;
+      }));
+    };
+    forecast(d.lat, d.lng).then((days) => {
+      const t = days[0], v = verdict(t);
+      const [bg, fg] = TONE[v.tone];
+      el.style.setProperty('--tc-bg', bg); el.style.setProperty('--tc-fg', fg);
+      el.querySelector('[data-wx-icon]')!.innerHTML = `<svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true">${ICONS[v.icon]}</svg>`;
+      el.querySelector('[data-wx-line]')!.textContent = [v.sky, `${Math.round(t.tmin)}~${Math.round(t.tmax)}°`, v.dust >= 0 ? `미세먼지 ${DUST[v.dust]}` : ''].filter(Boolean).join(' · ');
+      el.querySelector('[data-title]')!.textContent = `오늘은 ${v.title}`;
+      render(pick(v, t.date, d.places, d.cafes));
+    }).catch(() => {
+      el.querySelector('[data-wx-line]')!.textContent = '날씨 정보 없음';
+      el.querySelector('[data-title]')!.textContent = '오늘 추천';
+      render(pick({ indoor: true } as any, new Date(), d.places, d.cafes));
+    });
+  }
+</script>
+
+<style>
+  .tc { margin: 4px 16px 0; padding: 14px 16px 4px; border-radius: 14px; background: var(--tc-bg, var(--surface)); transition: background-color .3s; }
+  .wx { display: flex; align-items: center; gap: 6px; min-height: 20px; font-size: 13px; color: var(--ink-3); }
+  .wx .ic { display: inline-flex; color: var(--tc-fg, var(--faint)); }
+  .wx .ic:empty { display: none; }
+  .hd { display: flex; align-items: baseline; justify-content: space-between; margin-top: 4px; }
+  .hd h2 { margin: 0; font-size: 19px; font-weight: 800; }
+  .hd a { display: inline-flex; align-items: center; font-size: 13px; color: var(--sub); text-decoration: none; }
+  .ls { list-style: none; margin: 4px 0 0; padding: 0; min-height: 60px; }
+  .ls :global(li + li) { border-top: 1px solid rgba(0, 0, 0, 0.06); }
+  .ls :global(a) { display: flex; align-items: center; gap: 10px; padding: 11px 0; text-decoration: none; color: var(--ink); }
+  .ls :global(.l) { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+  .ls :global(.nm) { display: flex; align-items: baseline; gap: 6px; font-size: 15px; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .ls :global(.nm small) { font-size: 12px; font-weight: 400; color: var(--faint); }
+  .ls :global(.sub) { font-size: 13px; color: var(--sub); margin-top: 2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .ls :global(.p) { flex: none; font-size: 15px; font-weight: 800; font-variant-numeric: tabular-nums; }
+  .ls :global(.p.free) { color: var(--low-ink); }
+</style>
